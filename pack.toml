@@ -1,12 +1,12 @@
 name = "FleshCraft"
 author = "Idir"
-version = "0.7.1"
+version = "0.8.0"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "61c2a167fd27f669f5ef7f328a56b6f42f213024655838e8877c8a502f8a923e"
+hash = "ccdcbc3360f7a804c454c663fbe3a8045aa1ddf86e91d7e6ebb5b8cfddcd6651"
 
 [versions]
 forge = "47.4.10"
