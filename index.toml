@@ -10,7 +10,7 @@ hash = "423d72a4a95cba88bdec847cc6791ffe0492b0c51075423bfd7f3c284fe82501"
 
 [[files]]
 file = "README.md"
-hash = "f355e2c70a9a577f1b579f2432149506c6f983bdf414f95d2fcf177e7148397d"
+hash = "9824b6a4ef943d23cea40a60f57ed38b1df781c737dffc254e6b9d6c65fe4633"
 
 [[files]]
 file = "config/curios-common.toml"
@@ -62,8 +62,8 @@ hash = "898fd2704dd260ae8f3dc20b4416439751f0a9e76367c4f0bbdac886b6987802"
 metafile = true
 
 [[files]]
-file = "mods/magiclives-0.8.0+1.20.1-forge.jar"
-hash = "13a1fde1f092c53bcbf5b639036152bfe4836e166f164a15273b2c48c605c8ba"
+file = "mods/magiclives-0.8.5+1.20.1-forge.jar"
+hash = "a80ec8b219c55fe962b45db057fa49f76c019310c9fd9e6a1370f742cfc54183"
 
 [[files]]
 file = "mods/oculus.pw.toml"

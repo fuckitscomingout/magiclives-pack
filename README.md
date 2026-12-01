@@ -1,4 +1,4 @@
-# FleshCraft (formerly MagicLives)
+# FleshCraft
 
 A Minecraft 1.20.1 Forge horror pack. Everything here is alive, and most of it is hungry.
 
