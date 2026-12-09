@@ -19,5 +19,6 @@ Server: `15.235.4.37:25628` (already added for you).
 - Also in the pack: The Man From The Fog, GeckoLib, Curios, Xaero's Minimap,
   FerriteCore, Hysteria Shaders (alternative shader pack).
 - [What is going on (WIGO)](https://github.com/eyecrasher0/what-is-going-on) by EyeCrasher: nearby players see
-  your open menus as floating panels (press F8 for settings, including turning sharing off). GPL-3.0-only;
+  your open menus as floating panels within 8 blocks (chat drafts are not shared unless you turn it on;
+  press F8 for settings, including turning sharing off). GPL-3.0-only;
   downloaded unmodified from the author's GitHub releases. Source: https://github.com/eyecrasher0/what-is-going-on

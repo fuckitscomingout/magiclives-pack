@@ -10,7 +10,7 @@ hash = "423d72a4a95cba88bdec847cc6791ffe0492b0c51075423bfd7f3c284fe82501"
 
 [[files]]
 file = "README.md"
-hash = "35b748e4f76da049810af765a3b28e39313a20339cdb64ffbe0c648f447a460d"
+hash = "530efa7d8360124f10240380b3b58ee5c02e4e96f06dce635b03bfc8137ea8ef"
 
 [[files]]
 file = "config/curios-common.toml"
@@ -30,6 +30,11 @@ preserve = true
 [[files]]
 file = "config/oculus.properties"
 hash = "67c6322303869c9c38684e79a07a35c08e83903defb851fbd86a8615a7c51834"
+preserve = true
+
+[[files]]
+file = "config/wigo.json"
+hash = "30b43979089ee826340b560b980fa34a066ea5ed69d380f0e5a9d4c7e536e103"
 preserve = true
 
 [[files]]
