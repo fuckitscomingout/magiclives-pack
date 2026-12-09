@@ -10,7 +10,7 @@ hash = "423d72a4a95cba88bdec847cc6791ffe0492b0c51075423bfd7f3c284fe82501"
 
 [[files]]
 file = "README.md"
-hash = "9824b6a4ef943d23cea40a60f57ed38b1df781c737dffc254e6b9d6c65fe4633"
+hash = "35b748e4f76da049810af765a3b28e39313a20339cdb64ffbe0c648f447a460d"
 
 [[files]]
 file = "config/curios-common.toml"
@@ -73,6 +73,11 @@ metafile = true
 [[files]]
 file = "mods/the-man-from-the-fog.pw.toml"
 hash = "eec9ff79b99892b38e7589a28af9c9ea428e4ac9d9f62cf82df504dfad4fd97d"
+metafile = true
+
+[[files]]
+file = "mods/wigo.pw.toml"
+hash = "4773391733585005e8890e2ed02e710c780de5a36faf4b2b6e5f2d5d5b10bfcc"
 metafile = true
 
 [[files]]

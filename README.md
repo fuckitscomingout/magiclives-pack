@@ -18,3 +18,6 @@ Server: `15.235.4.37:25628` (already added for you).
 - Shader loader: [Oculus](https://www.curseforge.com/minecraft/mc-mods/oculus) with [Embeddium](https://www.curseforge.com/minecraft/mc-mods/embeddium).
 - Also in the pack: The Man From The Fog, GeckoLib, Curios, Xaero's Minimap,
   FerriteCore, Hysteria Shaders (alternative shader pack).
+- [What is going on (WIGO)](https://github.com/eyecrasher0/what-is-going-on) by EyeCrasher: nearby players see
+  your open menus as floating panels (press F8 for settings, including turning sharing off). GPL-3.0-only;
+  downloaded unmodified from the author's GitHub releases. Source: https://github.com/eyecrasher0/what-is-going-on
