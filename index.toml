@@ -67,8 +67,8 @@ hash = "898fd2704dd260ae8f3dc20b4416439751f0a9e76367c4f0bbdac886b6987802"
 metafile = true
 
 [[files]]
-file = "mods/magiclives-0.8.5+1.20.1-forge.jar"
-hash = "a80ec8b219c55fe962b45db057fa49f76c019310c9fd9e6a1370f742cfc54183"
+file = "mods/magiclives-0.8.9+1.20.1-forge.jar"
+hash = "6f39a0473d8f80e12f225755a7ff26947af5c35a4f4abb585ac205fc54877d52"
 
 [[files]]
 file = "mods/oculus.pw.toml"
