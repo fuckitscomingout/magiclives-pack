@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FleshCraft</title>
+<!-- Monocraft font (c) 2022 Idrees Hassan, SIL Open Font License 1.1 -->
+<style>@font-face{font-family:MC;src:url(data:font/woff2;base64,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)}:root{--mute:#b9a8a2;--dim:#857470;--hov:#ffffa0}*{box-sizing:border-box;margin:0;padding:0}html{background:#070203;height:100%;overflow:hidden}body{height:100%;color:#efe6e1;font:18px/27px MC,monospace;text-shadow:2px 2px 0 #1d0809;-webkit-user-select:none;cursor:default}#fx{position:fixed;width:100%;height:100%;z-index:-1;image-rendering:pixelated}.app{display:grid;grid-template-columns:clamp(240px,36vw,480px) 1fr;height:100vh}svg{display:none}.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:96px}.eye{width:256px;image-rendering:pixelated;animation:7s infinite blink;transform-origin:50% 45%;filter:drop-shadow(0 0 18px #ff3c2859)}.minib span,.sw,.word{font-size:36px;line-height:44px;text-transform:uppercase;color:#e9ddd8;text-shadow:0 2px #8d7e79,0 4px #5b4d49,0 6px #2e2422,4px 8px #000}b{font-weight:400}.minib b,.sw b,.word b{color:#e0303f;text-shadow:0 2px #9a1424,0 4px #640c17,0 6px #33060b,4px 8px #000}.word{margin-top:8px}.ver{margin-top:14px;color:var(--dim);word-spacing:-6px;letter-spacing:-1px;text-align:center}@keyframes blink{0%,45%,51%{transform:none}47%,49%{transform:scaleY(.12)}48%{transform:scaleY(0)}}.panel{position:relative;padding:36px 36px 0;display:flex;flex-direction:column;overflow:hidden auto;background:#080304c0;border-left:2px solid #000;box-shadow:inset 2px 0 #3b1b1e;scrollbar-width:thin;scrollbar-color:#4a2125 #0000}.screen{display:none;flex-direction:column;margin:auto 0;max-width:600px;animation:.32s steps(4) both in}.screen.on{display:flex}@keyframes in{from{opacity:0;transform:translateY(8px)}}.eyebrow{color:#f55;text-shadow:2px 2px #3f1515;text-transform:uppercase;letter-spacing:2px}h1{margin-top:6px;font-weight:400;font-size:36px;line-height:44px;text-shadow:4px 4px #2b0a0e}.lead{margin-top:10px;color:var(--mute);max-width:520px}.badge,.bar,.chip,.dot,.list,.note,.seg{border:2px solid #000;background:var(--f,#0008);box-shadow:inset 2px 2px var(--l,#160709),inset -2px -2px var(--d,#3d2326)}.list{margin-top:16px;padding:12px 16px;display:grid;gap:2px;color:#ddd0cb}.list div,.steps div{display:flex;gap:14px;align-items:center}.list i{width:10px;height:10px;flex:none;background:#e0303f;box-shadow:inset -2px -2px #6e0d18}.grow{flex:0 0 clamp(4px,2vh,24px)}.btn,.seg button{--f:#951d27;--l:#cf4a4c;--d:#520a12;appearance:none;cursor:pointer;white-space:nowrap;font:inherit;color:#fff;height:44px;padding:2px 26px 0;min-width:200px;border:2px solid #000;background:var(--f);box-shadow:inset 2px 2px var(--l),inset -2px -4px var(--d),0 0 26px var(--g,#e0283247);text-shadow:2px 2px #3c070c}.btn:focus-visible,.btn:hover,.seg button:hover:not(:disabled){outline:0;border-color:#fff;color:var(--hov);--f:#ad2730;--l:#e06460;--g:#ff463c6b}.btn:active,.seg .sel{--f:#7c1520;--l:#4a0910;--d:#a5333a;padding-top:6px;box-shadow:inset 2px 4px var(--l),inset -2px -2px var(--d)}.ghost,.seg button{--f:#5f5755;--l:#958c88;--d:#342e2c;--g:#0000;text-shadow:2px 2px #2a2422}.ghost:focus-visible,.ghost:hover{--f:#6f6663;--l:#a89f9b;--d:#3c3533}.ghost:active{--f:#4c4543;--l:#2a2422;--d:#7a716d}.row{display:flex;align-items:center;gap:22px;flex-wrap:wrap}.row>div{flex:1 1 220px}.screen>.row:last-child{position:sticky;bottom:0;margin-top:16px!important;padding:8px 0 20px;background:linear-gradient(#0000,#080304 14px)}.screen>.fine:last-child{padding-bottom:20px}.fine{color:var(--dim)}.link{background:0 0;border:0;cursor:pointer;font:inherit;color:var(--mute);text-shadow:inherit;text-decoration:underline 2px #5a3d3f;text-underline-offset:5px}.link:focus-visible,.link:hover{outline:0;color:var(--hov);text-decoration-color:currentColor}.adv{overflow:hidden;max-height:0;opacity:0;transition:.3s steps(4)}.adv.open{max-height:250px;opacity:1;margin-top:14px}.adv h3{font:inherit;color:var(--mute);margin-bottom:6px}.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px}.seg button{height:36px;min-width:0;padding:2px 12px 0;color:#e8dfdb}.seg .sel{color:#fff}.seg button:disabled{--f:#2c2726;color:#6e6461;box-shadow:none;cursor:not-allowed}.adv p{margin-top:6px}.status{margin-top:12px;font-size:27px;line-height:36px;min-height:72px;text-shadow:3px 3px #2b0a0e}.detail{margin-top:6px;color:var(--mute);min-height:27px}.bar{position:relative;margin-top:22px;height:24px;border-color:#d9ccc6;--f:#120506;--l:#000;--d:#000;overflow:hidden}.fill{position:absolute;left:2px;top:2px;bottom:2px;width:0;max-width:calc(100% - 4px);background:#c8263a;box-shadow:inset 0 2px #ff7062,inset 0 -2px #7d0f1d;transition:width .4s steps(4)}.fill:after{content:"";position:absolute;top:0;bottom:0;width:8px;background:#ffc8aa59;animation:1.6s steps(16) infinite sw}@keyframes sw{from{left:-8px}to{left:100%}}.pct{display:flex;justify-content:space-between;margin-top:8px;color:var(--dim)}.steps{margin-top:22px;display:grid;gap:6px;color:var(--dim)}.dot{position:relative;width:20px;height:20px;flex:none;--f:#1c0b0c;--l:#0c0405}.steps .act{color:#efe6e1}.act .dot{animation:1s steps(1) infinite pu}.ok{color:#cbbab4}.badge,.ok .dot{--f:#c8263a;--l:#ff7062;--d:#7d0f1d}@keyframes pu{50%{--f:#c8263a;--l:#ff7062;--d:#7d0f1d}}.badge:not(.err):after,.ok .dot:after{content:"";position:absolute;left:1px;top:3px;width:2px;height:2px;color:#fff;box-shadow:0 6px,2px 8px,4px 10px,6px 8px,8px 6px,10px 4px,12px 2px,2px 6px,4px 8px,6px 6px,8px 4px,10px 2px}.badge{position:relative;width:52px;height:52px;outline:#0006 solid 4px;animation:.3s steps(3) both in}.badge:not(.err):after{left:4px;top:2px;transform:scale(2);transform-origin:0 0}.badge.err{--f:#1c0b0c;--l:#0c0405;--d:#3d2326}.badge.err:after{content:"!";position:absolute;inset:0;text-align:center;font-size:36px;line-height:48px;color:#f55;text-shadow:4px 4px #3f1515}.note{margin-top:20px;padding:12px 16px;border-left:6px solid #c8263a;color:#e9d8d3}.note b{color:var(--hov)}.chip{display:inline-flex;align-items:center;gap:12px;margin-top:16px;padding:8px 14px;color:var(--mute)}code{font:inherit;color:#efe6e1}.live{width:10px;height:10px;background:#5f5;box-shadow:inset -2px -2px #1e8f1e,0 0 10px #5f5}.play .app{display:block}.play .panel,.play .ver,.play .word{display:none}.play .stage{position:fixed;inset:0;padding:0 0 30vh}.play .eye{width:192px}.splash{display:none}.play .splash{display:flex;position:fixed;inset:auto 0 7vh;margin:0 auto;max-width:520px;flex-direction:column;align-items:center;padding:0 32px}.minib span,.sw{font-size:27px;line-height:36px}.st{margin-top:14px;text-align:center;min-height:27px}.splash .bar{width:100%;margin-top:14px;height:20px}.acts{display:none;margin-top:16px;gap:20px;align-items:center}.splash.err .acts{display:flex}.splash.err .bar{display:none}.minib{display:none;align-items:center;gap:12px;margin-bottom:16px}.minib img{width:48px;image-rendering:pixelated}@media (max-width:700px){.app{display:block}body:not(.play) .stage{display:none}body:not(.play) .minib{display:flex}.panel{height:100%;border:0}}@media (max-height:560px){.stage{padding-top:64px}.eye{width:192px}.panel{padding-top:28px}}@media (max-height:430px){.steps{grid-template-columns:1fr 1fr}.play .eye{width:128px}}@media (min-width:1300px) and (min-height:800px){.screen{zoom:1.5}.eye{width:384px}}@media (min-height:640px) and (min-width:800px){.play .splash{zoom:1.5}.play .eye{width:256px}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
+</head>
+<body>
+<div class="app">
+  <aside class="stage">
+    <div class="halo"></div>
+    <img class="eye" src="logo.png" alt="">
+    <div class="word">Flesh<b>Craft</b></div>
+    <div class="ver" id="ver">Minecraft 1.20.1 &middot; Forge</div>
+  </aside>
+
+  <main class="panel">
+    <div class="minib"><img src="logo.png" alt=""><span>Flesh<b>Craft</b></span></div>
+    <!-- welcome -->
+    <section class="screen" id="s-welcome">
+      <div class="eyebrow">Multiplayer horror pack</div>
+      <h1 id="w-title">Step inside.</h1>
+      <p class="lead" id="w-lead">One click sets up everything and opens FleshCraft.</p>
+      <div class="list">
+        <div><i></i>Game launcher and Java, set up for you</div>
+        <div><i></i>The FleshCraft pack, always up to date</div>
+        <div><i></i>The FleshCraft server in your Multiplayer list</div>
+      </div>
+      <div class="grow"></div>
+      <div class="adv" id="adv">
+        <h3>Memory for the game</h3>
+        <div class="seg" id="seg"></div>
+        <p class="fine" id="ramnote"></p>
+      </div>
+      <div class="row" style="margin-top:26px">
+        <button class="btn" id="go"><span id="go-t">Install &amp; Play</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <div>
+          <div class="fine">About 2 minutes &middot; no admin rights needed</div>
+          <button class="link" id="advbtn" style="margin-top:4px">Advanced</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- working -->
+    <section class="screen" id="s-working">
+      <div class="eyebrow" id="k-step">Step 1 of 5</div>
+      <div class="status" id="k-status">Getting the game launcher ready...</div>
+      <div class="detail" id="k-detail"></div>
+      <div class="bar"><div class="fill" id="k-fill"></div></div>
+      <div class="pct"><span id="k-pct">0%</span><span>Keep this window open</span></div>
+      <div class="steps" id="k-steps"></div>
+      <div class="grow"></div>
+      <p class="fine">You can keep using your computer. The game opens by itself when this is done.</p>
+    </section>
+
+    <!-- done -->
+    <section class="screen" id="s-done">
+      <div class="badge"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h1>You're in.</h1>
+      <p class="lead">FleshCraft is opening. It starts at the main menu.</p>
+      <div class="note" id="d-sign"><b>First time only:</b> sign in with your Microsoft account in the launcher window, then press <b>Launch</b>.</div>
+      <div><span class="chip"><span class="live"></span>Server <code id="d-ip">15.235.4.37:25628</code> in your Multiplayer list</span></div>
+      <div class="grow"></div>
+      <div class="row">
+        <button class="btn ghost" id="close">Close</button>
+        <div class="fine">Next time, just double-click <b style="color:var(--ink)">FleshCraft</b> on your Desktop.<br><span id="d-count"></span></div>
+      </div>
+    </section>
+
+    <!-- error -->
+    <section class="screen" id="s-error">
+      <div class="badge err"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff4a5a" stroke-width="2.6" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg></div>
+      <h1>That didn't work.</h1>
+      <p class="lead" id="e-msg">We couldn't reach the internet. Check your connection and press Try again.</p>
+      <p class="fine" style="margin-top:10px">Nothing is broken, and nothing you had was changed.</p>
+      <div class="grow"></div>
+      <div class="row">
+        <button class="btn" id="retry">Try again</button>
+        <div><button class="link" id="copy">Copy details</button>
+          <div class="fine" id="copied" style="margin-top:4px">If it keeps happening, send the details to Idir.</div></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- play splash -->
+  <div class="splash" id="splash">
+    <div class="sw">Flesh<b>Craft</b></div>
+    <div class="st" id="p-status">Checking for updates...</div>
+    <div class="bar"><div class="fill" id="p-fill"></div></div>
+    <div class="acts"><button class="btn" id="p-retry" style="height:44px;font-size:14px;padding:0 22px">Try again</button><button class="link" id="p-copy">Copy details</button></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const mode = new URLSearchParams(location.search).get('mode') || 'setup';
+if (mode === 'play') document.body.classList.add('play');
+const STEPS = ['Game launcher', 'Settings & Java', 'FleshCraft pack', 'Server list', 'Desktop icon'];
+$('k-steps').innerHTML = STEPS.map((s, i) => `<div data-i="${i+1}"><span class="dot"></span>${s}</div>`).join('');
+let ram = 0, phase = '', countdown = 0, timer = null;
+const post = p => fetch(p, {method: 'POST'}).catch(() => {});
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + id)); }
+function buildRAM(s) {
+  const total = s.ramTotalMB || 8192, auto = s.ramAutoMB || 4096;
+  const opts = [[0, `Auto (${Math.round(auto/1024)} GB)`], [3072, '3 GB'], [4096, '4 GB'], [6144, '6 GB'], [8192, '8 GB']];
+  $('seg').innerHTML = opts.map(([v, t]) => `<button data-v="${v}" ${v && v > total - 2048 ? 'disabled' : ''} class="${v === ram ? 'sel' : ''}">${t}</button>`).join('');
+  $('ramnote').textContent = `This computer has ${Math.round(total/1024)} GB. Auto is right for almost everyone.`;
+  $('seg').querySelectorAll('button').forEach(b => b.onclick = () => { ram = +b.dataset.v; buildRAM(s); });
+}
+let built = false;
+function render(s) {
+  if (!built && s.ramTotalMB) { buildRAM(s); built = true;
+    if (s.installed) { $('w-title').textContent = 'Welcome back.'; $('go-t').textContent = 'Update & Play';
+      $('w-lead').textContent = 'One click brings FleshCraft up to date, repairs anything missing and opens the game.'; } }
+  const pct = Math.max(0, Math.min(100, s.percent || 0));
+  if (mode === 'play') {
+    $('p-fill').style.width = pct + '%';
+    $('p-status').textContent = s.phase === 'error' ? s.error : (s.status || 'Opening FleshCraft...');
+    $('splash').classList.toggle('err', s.phase === 'error');
+    return;
+  }
+  if (s.launcher && !$('ver').dataset.v) { $('ver').dataset.v = 1; $('ver').innerHTML += ' &middot; v' + s.launcher; }
+  if (s.phase === 'updating') { if (phase !== 'updating') { phase = 'updating'; show('working'); }
+    $('k-step').textContent = 'Updating'; $('k-status').textContent = s.status || 'Updating FleshCraft...';
+    $('k-detail').textContent = 'A newer FleshCraft launcher is out. It restarts by itself in a moment.';
+    $('k-fill').style.width = pct + '%'; $('k-pct').textContent = Math.floor(pct) + '%'; $('k-steps').style.display = 'none'; return; }
+  $('k-steps').style.display = '';
+  if (s.phase !== phase) { phase = s.phase; show(phase);
+    if (phase === 'done') { countdown = 12; clearInterval(timer); timer = setInterval(() => { countdown--; $('d-count').textContent = countdown > 0 ? `This window closes in ${countdown}s.` : ''; if (countdown <= 0) clearInterval(timer); }, 1000); }
+  }
+  if (phase === 'working') {
+    const n = Math.min(s.step || 1, 5);
+    $('k-step').textContent = s.step > 5 ? 'Almost there' : `Step ${n} of 5`;
+    $('k-status').textContent = s.status || 'Starting...';
+    $('k-detail').textContent = s.detail || '';
+    $('k-fill').style.width = pct + '%';
+    $('k-pct').textContent = Math.floor(pct) + '%';
+    document.querySelectorAll('#k-steps div').forEach(d => { const i = +d.dataset.i;
+      d.className = i < (s.step || 0) ? 'ok' : (i === s.step ? 'act' : ''); });
+  }
+  if (phase === 'done') { $('d-sign').style.display = s.firstSignIn ? '' : 'none'; $('d-ip').textContent = s.server; }
+  if (phase === 'error') $('e-msg').textContent = s.error;
+}
+async function poll() {
+  try { const r = await fetch('state', {cache: 'no-store'}); render(await r.json()); } catch (e) {}
+  setTimeout(poll, 300);
+}
+$('go').onclick = () => { post('start?ram=' + ram); phase = ''; render({phase: 'working', step: 1, percent: 1, status: 'Starting...'}); };
+$('retry').onclick = $('p-retry').onclick = () => post('start?ram=' + ram);
+$('advbtn').onclick = () => $('adv').classList.toggle('open');
+$('close').onclick = () => post('quit');
+const copy = async (el) => { const r = await fetch('copy', {method: 'POST'}).catch(() => null);
+  el.textContent = r && r.ok ? 'Copied' : 'Couldn\'t copy (see setup-log.txt)'; setTimeout(() => el.textContent = 'Copy details', 2500); };
+$('copy').onclick = () => copy($('copy')); $('p-copy').onclick = () => copy($('p-copy'));
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && phase === 'welcome') $('go').click(); });
+document.addEventListener('contextmenu', e => e.preventDefault());
+poll();
+</script>
+<script>(()=>{const e=Math,t=document,n=t.body,o=t.createElement("canvas"),i=o.getContext("2d"),s=t.querySelector(".stage .eye"),r=matchMedia("(prefers-reduced-motion:reduce)").matches;o.id="fx",n.prepend(o);let a,c,l,d=0;const f=e.random,h=[],m=[],u=[];for(let e=0;e<4;e++){const e=[];for(let t=0;t<256;t++)e.push([[92,22,27],[78,17,22],[108,28,32],[62,12,16],[124,38,40]][f()*f()*5|0]);for(let t,n,o,i=0;i<28;i++)i%14<1&&(t=16*f()|0,n=16*f()|0,o=f()<.5),e[16*(15&n)+(15&t)]=[44,7,10],o?t++:n++,f()<.35&&(o?n+=f()<.5?1:-1:t+=f()<.5?1:-1);e[256*f()|0]=e[256*f()|0]=[150,86,76],h.push(e)}for(let e=0;e<4096;e++)m.push(f());for(let e=0;e<34;e++)u.push({l:0});const g=(t,n)=>{const o=e.floor(t),i=e.floor(n),s=t-o,r=n-i,a=(e,t)=>m[(63&e)+64*(63&t)];return(a(o,i)*(1-s)+a(o+1,i)*s)*(1-r)+(a(o,i+1)*(1-s)+a(o+1,i+1)*s)*r},p=()=>{o.width=a=e.ceil(innerWidth/4),o.height=c=e.ceil(innerHeight/4),l=i.createImageData(a,c),l.data.fill(255)};function x(t){const n=s.getBoundingClientRect(),o=n.width>0,r=o?(n.left+n.width/2)/4:.2*a,d=o?(n.top+.45*n.height)/4:.3*c,m=s.getAnimations()[0],p=m?m.currentTime%7e3/7e3:0,x=l.data,y=14*(1-.05*(e.sin(2.3*t)+.6*e.sin(7.1*t+1)+.4*e.sin(13.7*t)))*(p>.45&&p<.51?.45+18*e.abs(p-.48):1),b=n.width/4/8||6;for(let n=0,o=0;n<c;n++)for(let i=0;i<a;i++,o+=4){const s=e.abs(i-r),l=e.abs(n-d),f=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5][4*(3&n)+(3&i)]/16,m=e.max(.6,e.floor(y-e.max(0,(s+l+e.hypot(s,l))/2-b)/8+f))/15,u=m/(4-3*m),p=h[7*(i>>4)+13*(n>>4)&3][16*(15&n)+(15&i)],w=(g(.045*i+.35*t,.07*n+.05*t)*g(.02*i-.12*t+9,.03*n+4))**2*2.2,q=i/a-.5,v=n/c-.5,A=1-1.5*(q*q+v*v),C=1.9*u;x[o]=(p[0]*C+w*(40+200*u))*A+5*f,x[o+1]=(p[1]*C*(.6+.4*u)+w*(10+60*u))*A+3*f,x[o+2]=(p[2]*C*(.55+.3*u)+w*(12+40*u))*A+3*f}for(const n of u){if(n.l<=0){f()<.08&&Object.assign(n,{x:r+40*(f()-.5),y:d+10+30*f(),v:.25+.5*f(),s:6*f(),l:1,m:f()<.2?4:1});continue}const o=n.l-=.012;n.y-=n.v,n.x+=e.sin(2*t+n.s)/4;for(let e=0;e<n.m;e++){const t=(0|n.x)+(1&e),i=(0|n.y)+(e>>1),s=4*(i*a+t);t>=0&&i>=0&&t<a&&i<c&&(x[s]+=255*o,x[s+1]+=(60+150*o*o)*o,x[s+2]+=40*o*o)}}i.putImageData(l,0,0)}p(),onresize=p;const y=e=>{!t.hidden&&e-d>66&&x((d=e)/1e3),requestAnimationFrame(y)};x(0),r||requestAnimationFrame(y)})();</script>
+</body>
+</html>

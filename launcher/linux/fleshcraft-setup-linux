@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# FleshCraft Setup for Linux (x86_64 and arm64).
+# Same steps as the Windows/Mac setup: Prism Launcher (portable) -> settings & Java -> FleshCraft pack -> server list -> desktop icon.
+# Run:  chmod +x fleshcraft-setup-linux && ./fleshcraft-setup-linux      (run it again any time to repair/update)
+# Env:  FLESHCRAFT_HOME (default ~/.local/share/FleshCraft), ML_NO_LAUNCH=1 (don't start the game at the end)
+set -euo pipefail
+REPO="fuckitscomingout/magiclives-pack"
+PRISM_FALLBACK="11.1.1"
+SERVER="15.235.4.37:25628"
+HOME_DIR="${FLESHCRAFT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/FleshCraft}"
+PRISM="$HOME_DIR/prism"
+INST="$PRISM/instances/FleshCraft"
+say() { printf '\033[1;31m>\033[0m %s\n' "$*"; }
+die() { printf '\033[1;31mFleshCraft Setup:\033[0m %s\n' "$*" >&2; exit 1; }
+get() { # url dest
+  if command -v curl >/dev/null; then curl -fL --retry 3 -o "$2" "$1"; else wget -q --show-progress -O "$2" "$1"; fi
+}
+getq() { if command -v curl >/dev/null; then curl -fsL "$1"; else wget -qO- "$1"; fi; }
+command -v curl >/dev/null || command -v wget >/dev/null || die "needs curl or wget."
+command -v tar >/dev/null || die "needs tar."
+case "$(uname -m)" in
+  x86_64|amd64) PRE='PrismLauncher-Linux-Qt6-Portable' ;;
+  aarch64|arm64) PRE='PrismLauncher-Linux-aarch64-Qt6-Portable' ;;
+  *) die "this computer ($(uname -m)) isn't supported. FleshCraft needs a 64-bit PC (x86_64 or arm64)." ;;
+esac
+if pgrep -f "$PRISM/" >/dev/null 2>&1; then die "Prism Launcher or the game is still open. Close it and run setup again."; fi
+mkdir -p "$HOME_DIR"; TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+echo "FleshCraft Setup (linux/$(uname -m))"
+
+say "1/5 Game launcher (Prism Launcher)"
+NAME="$(getq "https://api.github.com/repos/PrismLauncher/PrismLauncher/releases/latest" 2>/dev/null | grep -oE "\"name\": *\"$PRE-[0-9.]+\.tar\.gz\"" | head -1 | sed -E 's/.*"([^"]+)"$/\1/' || true)"
+[ -n "$NAME" ] || NAME="$PRE-$PRISM_FALLBACK.tar.gz"
+VER="$(echo "$NAME" | grep -oE '[0-9]+(\.[0-9]+)+')"
+if [ -x "$PRISM/PrismLauncher" ] && [ "$(cat "$PRISM/magiclives-prism-version.txt" 2>/dev/null)" = "$VER" ]; then
+  echo "   Prism Launcher $VER (newest) is already installed."
+else
+  echo "   Downloading Prism Launcher $VER (about 60 MB)..."
+  get "https://github.com/PrismLauncher/PrismLauncher/releases/download/$VER/$NAME" "$TMP/prism.tgz" || die "couldn't download Prism Launcher."
+  mkdir -p "$PRISM"; tar -xzf "$TMP/prism.tgz" -C "$PRISM" || die "couldn't unpack Prism Launcher."
+  # some tarballs have a top folder
+  if [ ! -e "$PRISM/PrismLauncher" ]; then sub="$(find "$PRISM" -maxdepth 2 -name PrismLauncher -type f | head -1)"; [ -n "$sub" ] && cp -a "$(dirname "$sub")/." "$PRISM/"; fi
+  [ -e "$PRISM/PrismLauncher" ] || die "Prism Launcher download looks broken. Run setup again."
+  touch "$PRISM/portable.txt"; echo "$VER" > "$PRISM/magiclives-prism-version.txt"
+fi
+
+say "2/5 Settings & Java (Java downloads by itself)"
+MEM_MB=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo) / 1024 ))
+MAX=6144; [ "$MEM_MB" -lt 12000 ] && MAX=4096; [ "$MEM_MB" -lt 7000 ] && MAX=3072
+CFG="$PRISM/prismlauncher.cfg"; touch "$CFG"
+setcfg() { if grep -q "^$1=" "$CFG"; then sed -i "s|^$1=.*|$1=$2|" "$CFG"; else echo "$1=$2" >> "$CFG"; fi; }
+setcfg ConfigVersion 1.2
+setcfg Language en_US
+setcfg Analytics false
+setcfg AnalyticsSeen 2
+setcfg ApplicationTheme dark
+setcfg IconTheme pe_colored
+setcfg AutomaticJavaDownload true
+setcfg AutomaticJavaSwitch true
+setcfg UserAskedAboutAutomaticJavaDownload true
+setcfg IgnoreJavaWizard true
+setcfg AutoUpdate false
+setcfg MinMemAlloc 2048
+setcfg MaxMemAlloc "$MAX"
+setcfg LowMemWarning false
+setcfg ShowConsole false
+setcfg ShowConsoleOnError true
+setcfg AutoCloseConsole true
+setcfg SelectedInstance FleshCraft
+
+say "3/5 FleshCraft pack"
+get "https://github.com/$REPO/releases/latest/download/FleshCraft.zip" "$TMP/pack.zip" || die "couldn't download the FleshCraft pack."
+mkdir -p "$TMP/pack"
+if command -v unzip >/dev/null; then unzip -q "$TMP/pack.zip" -d "$TMP/pack"; else python3 -m zipfile -e "$TMP/pack.zip" "$TMP/pack"; fi
+SRC="$(dirname "$(find "$TMP/pack" -name instance.cfg | head -1)")"; [ -f "$SRC/instance.cfg" ] || die "the pack download looks broken."
+mkdir -p "$INST/.minecraft"
+cp -f "$SRC/instance.cfg" "$SRC/mmc-pack.json" "$INST/"
+sed -i -e 's/^name=.*/name=FleshCraft/' "$INST/instance.cfg"
+sed -i -e "s/^MaxMemAlloc=.*/MaxMemAlloc=$MAX/" "$INST/instance.cfg"
+sed -i -e '/^JoinServerOnLaunch=/d' -e '/^JoinServerOnLaunchAddress=/d' "$INST/instance.cfg"
+cp -f "$SRC/.minecraft/packwiz-installer-bootstrap.jar" "$SRC/.minecraft/packwiz-installer.jar" "$INST/.minecraft/" 2>/dev/null || true
+[ -f "$INST/.minecraft/options.txt" ] || cp "$SRC/.minecraft/options.txt" "$INST/.minecraft/" 2>/dev/null || true
+echo "   The pack updates itself every time you press Launch."
+
+say "4/5 Server"
+if [ -f "$INST/.minecraft/servers.dat" ]; then echo "   Your server list is kept (the FleshCraft server $SERVER is in Multiplayer)."
+else cp "$SRC/.minecraft/servers.dat" "$INST/.minecraft/servers.dat"; echo "   Added the FleshCraft server ($SERVER) to your Multiplayer list."; fi
+
+say "5/5 Desktop icon"
+ICON="$(find "$PRISM" -iname '*prismlauncher*.png' -o -iname '*prismlauncher*.svg' 2>/dev/null | sort | tail -1)"
+DESK="[Desktop Entry]
+Type=Application
+Name=FleshCraft
+Comment=Play FleshCraft (updates itself)
+Exec=\"$PRISM/PrismLauncher\" --launch FleshCraft
+Icon=${ICON:-applications-games}
+Terminal=false
+Categories=Game;"
+APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$APPS"
+printf '%s\n' "$DESK" > "$APPS/fleshcraft.desktop"; chmod +x "$APPS/fleshcraft.desktop"
+DD="$(command -v xdg-user-dir >/dev/null && xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
+if [ -d "$DD" ]; then cp "$APPS/fleshcraft.desktop" "$DD/FleshCraft.desktop"; chmod +x "$DD/FleshCraft.desktop"
+  command -v gio >/dev/null && gio set "$DD/FleshCraft.desktop" metadata::trusted true 2>/dev/null || true; fi
+cat > "$HOME_DIR/play.sh" <<PLAY
+#!/usr/bin/env bash
+exec "$PRISM/PrismLauncher" --launch FleshCraft "\$@"
+PLAY
+chmod +x "$HOME_DIR/play.sh"
+
+echo
+echo "FleshCraft is installed! From now on, open \"FleshCraft\" from your apps menu/Desktop (or run $HOME_DIR/play.sh). It updates itself."
+echo "First time only: Prism asks you to sign in with your Microsoft account. Do that, then press Launch."
+if [ "${ML_NO_LAUNCH:-0}" != 1 ]; then
+  echo "Starting FleshCraft now..."
+  nohup "$PRISM/PrismLauncher" --launch FleshCraft >/dev/null 2>&1 &
+fi
