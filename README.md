@@ -2,12 +2,12 @@
 
 A Minecraft 1.20.1 Forge horror pack. Everything here is alive, and most of it is hungry.
 
-**Play:** download one file and double-click it. It installs everything and joins the server by itself.
+**Play:** download one file and double-click it. It installs everything and opens FleshCraft to the main menu.
 - Windows: https://github.com/fuckitscomingout/magiclives-pack/releases/latest/download/FleshCraft-Setup.exe
 - Mac: https://github.com/fuckitscomingout/magiclives-pack/releases/latest/download/FleshCraft-Setup-Mac.zip
   - **On a Mac? Read the [easy Mac guide](MAC-GUIDE.md) first.** (Your Mac blocks the setup the first time you open it. The guide shows you how to allow it in a minute.)
 
-Server: `15.235.4.37:25628` (already added for you).
+Server: `15.235.4.37:25628` (already in your Multiplayer list if you want to join friends).
 
 ## Credits
 - **Shaders: [Spooklementary](https://modrinth.com/shader/spooklementary) by SpacEagle17**, an edit of
