@@ -74,7 +74,7 @@ func fallbackPrismAsset(key string) prismAsset {
 }
 
 func installPrism(st *state, lay layout) error {
-	st.step(1, 5, "Prism Launcher (the game launcher)")
+	st.step(1, 4, "Prism Launcher (the game launcher)")
 	key := platformKey()
 	verFile := filepath.Join(lay.Root, "magiclives-prism-version.txt")
 	have := strings.TrimSpace(readText(verFile))
@@ -294,7 +294,7 @@ func untarGz(arc, dir string) error {
 
 // configurePrism writes the Prism settings FleshCraft needs (Java downloads by itself, no analytics, our instance selected).
 func configurePrism(st *state, lay layout, ramMB int) error {
-	st.step(2, 5, "Setting up Prism (Java downloads by itself)")
+	st.step(2, 4, "Setting up Prism (Java downloads by itself)")
 	if err := os.MkdirAll(lay.Data, 0o755); err != nil {
 		return fmt.Errorf("couldn't save Prism's settings (%v)", err)
 	}

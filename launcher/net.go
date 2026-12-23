@@ -145,7 +145,7 @@ func friendlyMessage(err error) string {
 		return "Prism Launcher or the game is still open. Close it and press Try again."
 	case strings.Contains(e, "no such host") || strings.Contains(e, "dial tcp") || strings.Contains(e, "timeout") ||
 		strings.Contains(e, "connection") || strings.Contains(e, "http ") || strings.Contains(e, "download"):
-		return "We couldn't reach the internet. Check your connection and press Try again."
+		return "We couldn't reach the internet. Check your internet and press Try again."
 	case strings.Contains(e, "permission") || strings.Contains(e, "access is denied"):
 		return "Your computer didn't let us save files. Restart the computer and press Try again."
 	case strings.Contains(e, "space"):

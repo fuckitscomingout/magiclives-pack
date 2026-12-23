@@ -252,8 +252,10 @@ func TestBinFromZipAndUnzip(t *testing.T) {
 }
 
 func TestUIPage(t *testing.T) {
-	if bytes.Contains(indexHTML, []byte("joins the server")) || bytes.Contains(indexHTML, []byte("joined automatically")) || bytes.Contains(indexHTML, []byte("straight into the FleshCraft server")) {
-		t.Fatal("the page still promises a server join")
+	for _, bad := range []string{"joins the server", "joined automatically", "straight into the FleshCraft server", "Server list", "Multiplayer", "15.235.4.37", "d-ip", "PebbleHost", "luvyu2", "server", "Server"} {
+		if bytes.Contains(indexHTML, []byte(bad)) {
+			t.Fatalf("the page still contains server/connect UI text: %q", bad)
+		}
 	}
 	st := newState("setup")
 	u, err := serveUI(st)
@@ -267,7 +269,10 @@ func TestUIPage(t *testing.T) {
 	var m map[string]any
 	json.NewDecoder(resp.Body).Decode(&m)
 	resp.Body.Close()
-	for _, k := range []string{"phase", "step", "percent", "status", "launcher", "ramTotalMB", "ramAutoMB", "installed", "firstSignIn", "server"} {
+	if _, ok := m["server"]; ok {
+		t.Error("state should not expose server")
+	}
+	for _, k := range []string{"phase", "step", "percent", "status", "launcher", "ramTotalMB", "ramAutoMB", "installed", "firstSignIn"} {
 		if _, ok := m[k]; !ok {
 			t.Errorf("state lacks %s", k)
 		}
@@ -277,7 +282,7 @@ func TestUIPage(t *testing.T) {
 	}
 	page, _ := http.Get(strings.Replace(u.url, "/?mode=setup", "/", 1))
 	pb, _ := io.ReadAll(page.Body)
-	if !bytes.Contains(pb, []byte("Server list")) {
+	if !bytes.Contains(pb, []byte("FleshCraft pack")) || !bytes.Contains(pb, []byte("Desktop icon")) {
 		t.Error("page not served")
 	}
 }
@@ -395,9 +400,9 @@ func TestSelfUpdateCheck(t *testing.T) {
 	if _, ok := checkLauncherUpdate(newState("play")); ok {
 		t.Error("1.1.1 is older than this launcher")
 	}
-	ver = "1.1.3"
+	ver = "1.1.4"
 	if _, ok := checkLauncherUpdate(newState("play")); !ok {
-		t.Error("1.1.3 should be offered")
+		t.Error("1.1.4 should be offered")
 	}
 	t.Setenv("ML_SELFUPDATED", "1")
 	if _, ok := checkLauncherUpdate(newState("play")); ok {

@@ -27,17 +27,16 @@ func runSetup(st *state, ramMB int) error {
 	if err := makeInstance(st, lay, ramMB); err != nil {
 		return err
 	}
-	if err := addServerListAndUpdater(st, lay); err != nil {
+	if err := installUpdater(st, lay); err != nil {
 		return err
 	}
-	st.step(5, 5, "Putting the FleshCraft icon on your Desktop")
+	st.step(4, 4, "Putting the FleshCraft icon on your Desktop")
 	if err := makeShortcuts(st, lay); err != nil {
 		st.say(fmt.Sprintf("   (Couldn't make the Desktop icon: %v. You can still start Prism Launcher from %s.)", err, lay.PrismDir))
 	}
-	st.set(func(s *state) { s.Step, s.Percent, s.Installed = 6, 100, true })
+	st.set(func(s *state) { s.Step, s.Percent, s.Installed = 5, 100, true })
 	st.say("")
 	st.say("FleshCraft is installed!")
-	st.say("   The FleshCraft server (" + serverAddr + ") is in your Multiplayer list.")
 	st.say("From now on, just double-click \"FleshCraft\" on your Desktop. It updates itself.")
 	if !hasAccount(lay) {
 		st.set(func(s *state) { s.FirstSignIn = true })

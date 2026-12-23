@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # FleshCraft Setup for Linux (x86_64 and arm64).
-# Same steps as the Windows/Mac setup: Prism Launcher (portable) -> settings & Java -> FleshCraft pack -> server list -> desktop icon.
+# Same steps as the Windows/Mac setup: Prism Launcher (portable) -> settings & Java -> FleshCraft pack -> desktop icon.
 # Run:  chmod +x fleshcraft-setup-linux && ./fleshcraft-setup-linux      (run it again any time to repair/update)
 # Env:  FLESHCRAFT_HOME (default ~/.local/share/FleshCraft), ML_NO_LAUNCH=1 (don't start the game at the end)
 set -euo pipefail
 REPO="fuckitscomingout/magiclives-pack"
 PRISM_FALLBACK="11.1.1"
-SERVER="15.235.4.37:25628"
 HOME_DIR="${FLESHCRAFT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/FleshCraft}"
 PRISM="$HOME_DIR/prism"
 INST="$PRISM/instances/FleshCraft"
@@ -27,7 +26,7 @@ if pgrep -f "$PRISM/" >/dev/null 2>&1; then die "Prism Launcher or the game is s
 mkdir -p "$HOME_DIR"; TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 echo "FleshCraft Setup (linux/$(uname -m))"
 
-say "1/5 Game launcher (Prism Launcher)"
+say "1/4 Game launcher (Prism Launcher)"
 NAME="$(getq "https://api.github.com/repos/PrismLauncher/PrismLauncher/releases/latest" 2>/dev/null | grep -oE "\"name\": *\"$PRE-[0-9.]+\.tar\.gz\"" | head -1 | sed -E 's/.*"([^"]+)"$/\1/' || true)"
 [ -n "$NAME" ] || NAME="$PRE-$PRISM_FALLBACK.tar.gz"
 VER="$(echo "$NAME" | grep -oE '[0-9]+(\.[0-9]+)+')"
@@ -43,7 +42,7 @@ else
   touch "$PRISM/portable.txt"; echo "$VER" > "$PRISM/magiclives-prism-version.txt"
 fi
 
-say "2/5 Settings & Java (Java downloads by itself)"
+say "2/4 Settings & Java (Java downloads by itself)"
 MEM_MB=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo) / 1024 ))
 MAX=6144; [ "$MEM_MB" -lt 12000 ] && MAX=4096; [ "$MEM_MB" -lt 7000 ] && MAX=3072
 CFG="$PRISM/prismlauncher.cfg"; touch "$CFG"
@@ -67,7 +66,7 @@ setcfg ShowConsoleOnError true
 setcfg AutoCloseConsole true
 setcfg SelectedInstance FleshCraft
 
-say "3/5 FleshCraft pack"
+say "3/4 FleshCraft pack"
 get "https://github.com/$REPO/releases/latest/download/FleshCraft.zip" "$TMP/pack.zip" || die "couldn't download the FleshCraft pack."
 mkdir -p "$TMP/pack"
 if command -v unzip >/dev/null; then unzip -q "$TMP/pack.zip" -d "$TMP/pack"; else python3 -m zipfile -e "$TMP/pack.zip" "$TMP/pack"; fi
@@ -80,12 +79,9 @@ sed -i -e '/^JoinServerOnLaunch=/d' -e '/^JoinServerOnLaunchAddress=/d' "$INST/i
 cp -f "$SRC/.minecraft/packwiz-installer-bootstrap.jar" "$SRC/.minecraft/packwiz-installer.jar" "$INST/.minecraft/" 2>/dev/null || true
 [ -f "$INST/.minecraft/options.txt" ] || cp "$SRC/.minecraft/options.txt" "$INST/.minecraft/" 2>/dev/null || true
 echo "   The pack updates itself every time you press Launch."
+[ -f "$INST/.minecraft/servers.dat" ] || cp "$SRC/.minecraft/servers.dat" "$INST/.minecraft/servers.dat" 2>/dev/null || true
 
-say "4/5 Server"
-if [ -f "$INST/.minecraft/servers.dat" ]; then echo "   Your server list is kept (the FleshCraft server $SERVER is in Multiplayer)."
-else cp "$SRC/.minecraft/servers.dat" "$INST/.minecraft/servers.dat"; echo "   Added the FleshCraft server ($SERVER) to your Multiplayer list."; fi
-
-say "5/5 Desktop icon"
+say "4/4 Desktop icon"
 ICON="$(find "$PRISM" -iname '*prismlauncher*.png' -o -iname '*prismlauncher*.svg' 2>/dev/null | sort | tail -1)"
 DESK="[Desktop Entry]
 Type=Application

@@ -65,7 +65,7 @@ func instanceCfg(old string, ramMB int, packURL string) string {
 }
 
 func makeInstance(st *state, lay layout, ramMB int) error {
-	st.step(3, 5, "Getting the newest FleshCraft pack")
+	st.step(3, 4, "Getting the newest FleshCraft pack")
 	if err := os.MkdirAll(lay.MC, 0o755); err != nil {
 		return fmt.Errorf("couldn't create the FleshCraft folder (%v)", err)
 	}
@@ -121,8 +121,8 @@ func serversDat(existing []byte, exists bool) (out []byte, backup bool, write bo
 
 const defaultOptions = "onboardAccessibility:false\nskipMultiplayerWarning:true\n"
 
-func addServerListAndUpdater(st *state, lay layout) error {
-	st.step(4, 5, "Adding the FleshCraft server to your Multiplayer list")
+func installUpdater(st *state, lay layout) error {
+	st.setStatus("Setting up automatic pack updates")
 	sp := filepath.Join(lay.MC, "servers.dat")
 	cur, err := os.ReadFile(sp)
 	if out, backup, write := serversDat(cur, err == nil); write {
@@ -130,9 +130,6 @@ func addServerListAndUpdater(st *state, lay layout) error {
 			os.WriteFile(sp+".before-fleshcraft", cur, 0o644)
 		}
 		os.WriteFile(sp, out, 0o644)
-		st.say("   Added the FleshCraft server (" + serverAddr + ") to your Multiplayer list.")
-	} else {
-		st.say("   Your server list is kept.")
 	}
 	op := filepath.Join(lay.MC, "options.txt")
 	if !fileExists(op) {
@@ -165,7 +162,7 @@ func stripAutoJoin(st *state, lay layout) {
 	}
 	if out, changed := removeAutoJoin(text); changed {
 		if err := os.WriteFile(p, []byte(out), 0o644); err == nil {
-			st.say("   FleshCraft now opens to the main menu (the server stays in your Multiplayer list).")
+			st.say("   FleshCraft now opens to the main menu.")
 		}
 	}
 }

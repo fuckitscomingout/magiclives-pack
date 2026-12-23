@@ -4,7 +4,7 @@
 //   - run with no arguments it installs or repairs FleshCraft (Prism Launcher, Java, the pack, a Desktop icon);
 //   - run with --play (the Desktop / Start Menu icon) it updates the launcher and the pack, then opens FleshCraft.
 //
-// The game opens to the Minecraft main menu. The FleshCraft server stays in the Multiplayer list.
+// The game opens to the Minecraft main menu.
 package main
 
 import (
@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	launcherVersion  = "1.1.2"
+	launcherVersion  = "1.1.3"
 	packURLDefault   = "https://raw.githubusercontent.com/fuckitscomingout/magiclives-pack/main/pack.toml"
 	updateURLDefault = "https://github.com/fuckitscomingout/magiclives-pack/releases/latest/download/launcher.json"
 	prismAPIDefault  = "https://api.github.com/repos/PrismLauncher/PrismLauncher/releases/latest"

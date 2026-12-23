@@ -32,7 +32,7 @@ type state struct {
 }
 
 func newState(mode string) *state {
-	st := &state{Mode: mode, Phase: "welcome", Steps: 5, echo: os.Getenv("ML_NO_GUI") != ""}
+	st := &state{Mode: mode, Phase: "welcome", Steps: 4, echo: os.Getenv("ML_NO_GUI") != ""}
 	st.RAMTotal = totalRAMMB()
 	st.RAMAuto = autoRAM(st.RAMTotal)
 	lay := getLayout()
@@ -112,7 +112,7 @@ func (s *state) json() []byte {
 	defer s.mu.Unlock()
 	b, _ := json.Marshal(map[string]any{
 		"mode": s.Mode, "phase": s.Phase, "step": s.Step, "steps": s.Steps, "percent": s.Percent,
-		"status": s.Status, "detail": s.Detail, "error": s.Error, "server": serverAddr, "launcher": launcherVersion,
+		"status": s.Status, "detail": s.Detail, "error": s.Error, "launcher": launcherVersion,
 		"ramTotalMB": s.RAMTotal, "ramAutoMB": s.RAMAuto, "installed": s.Installed, "firstSignIn": s.FirstSignIn,
 	})
 	return b
