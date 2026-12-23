@@ -2,7 +2,7 @@ hash-format = "sha256"
 
 [[files]]
 file = "MAC-GUIDE.md"
-hash = "1a1f2cdbc9ad63e77276f818b2f5570de463449cdfb34b3b3bb14bf72a4bc199"
+hash = "ab97620f01be3104ed7560e69336ef31267cb2475f3fad5ec1cc2706b5acbc57"
 
 [[files]]
 file = "README-hosting.txt"
@@ -10,7 +10,7 @@ hash = "423d72a4a95cba88bdec847cc6791ffe0492b0c51075423bfd7f3c284fe82501"
 
 [[files]]
 file = "README.md"
-hash = "530efa7d8360124f10240380b3b58ee5c02e4e96f06dce635b03bfc8137ea8ef"
+hash = "7f6da473bbb6196fbfae5932a03c87060050df14ca555d6b292c153508654ba0"
 
 [[files]]
 file = "config/curios-common.toml"

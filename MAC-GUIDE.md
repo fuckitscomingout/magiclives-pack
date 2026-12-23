@@ -70,7 +70,7 @@ When it's done, the **Prism Launcher** window opens.
 2. Sign in with the Microsoft account you play Minecraft with.
 3. Click **FleshCraft**, then click **Launch**.
 
-The game starts and opens to the main menu. The FleshCraft server is already in your Multiplayer list.
+The game starts and opens to the main menu.
 
 ---
 
