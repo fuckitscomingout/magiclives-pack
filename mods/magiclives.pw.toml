@@ -3,6 +3,6 @@ filename = "magiclives-0.9.1.2+1.20.1-forge.jar"
 side = "both"
 
 [download]
-url = "https://github.com/fuckitscomingout/magiclives-pack/releases/download/mod-0.9.1.2/magiclives-0.9.1.2%2B1.20.1-forge.jar"
+url = "https://github.com/fuckitscomingout/magiclives-pack/releases/download/mod-0.9.1.2/magiclives-0.9.1.2%2B1.20.1-forge-blankeyes.jar"
 hash-format = "sha256"
-hash = "7efdd73819d939f77ee153d547c24d92a0ddc9155ace2fbb772db00c0854eefd"
+hash = "9fec4b8394308414fa7ef8aab5d4bbd1bc4a88ce4b228ff9ee5631019ccd290a"
