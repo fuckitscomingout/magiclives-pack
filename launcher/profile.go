@@ -11,8 +11,8 @@ import (
 
 // The offline profile is a second data folder for Prism, <Root>/offline. The game is always started with it.
 //
-//   - Its network settings point at port 9 of this computer, where nothing answers. Whatever Prism tries on its own
-//     (translations, account refresh, file lists) stops there and never leaves the computer.
+//   - Its network settings point at a dead end. Whatever Prism tries on its own (translations, account refresh, file
+//     lists) stops there and never leaves the computer.
 //   - Its big folders are links to the ones the game already has, so nothing is stored twice and the worlds are the same.
 //   - It knows who the player is, but not the keys to the account.
 //
@@ -59,6 +59,19 @@ func writeOfflineProfile(lay layout, memMB int) error {
 	}
 	copyFile(filepath.Join(lay.Data, "metacache"), filepath.Join(dir, "metacache"))
 
+	// Prism's list of its languages. Without it, Prism asks the internet for the list again and again while the game runs.
+	words, theirs := filepath.Join(dir, "translations"), filepath.Join(lay.Data, "translations")
+	os.MkdirAll(words, 0o755)
+	old, _ = filepath.Glob(filepath.Join(words, "index_v2.json*")) // the list, and what broken-off tries left behind
+	for _, p := range old {
+		os.Remove(p)
+	}
+	if copyFile(filepath.Join(theirs, "index_v2.json"), filepath.Join(words, "index_v2.json")) != nil {
+		os.WriteFile(filepath.Join(words, "index_v2.json"), []byte(`{"file_type": "MMC-TRANSLATION-INDEX", "version": 2, "languages": {}}`), 0o644)
+	}
+	inUse := "mmc_" + getCfg(readText(filepath.Join(lay.Data, "prismlauncher.cfg")), "Language") + ".qm"
+	copyFile(filepath.Join(theirs, inUse), filepath.Join(words, inUse))
+
 	accounts, err := offlineAccounts(readText(filepath.Join(lay.Data, "accounts.json")))
 	if err != nil {
 		return err
@@ -79,6 +92,15 @@ func writeOfflineProfile(lay layout, memMB int) error {
 	return nil
 }
 
+// deadEnd is where Prism's requests are sent. Nothing answers on port 9 of this computer, so they fail at once. Not on
+// Windows: it tries a closed port again for four seconds, and the game waits for that. There, 0.0.0.0 fails at once.
+func deadEnd() string {
+	if runtime.GOOS == "windows" {
+		return "0.0.0.0"
+	}
+	return "127.0.0.1"
+}
+
 // offlineSettings turns off everything in Prism that uses the network, and takes over the player's own game settings.
 func offlineSettings(have, players string) string {
 	text := have
@@ -95,7 +117,7 @@ func offlineSettings(have, players string) string {
 	}
 	for _, kv := range [][2]string{
 		{"ConfigVersion", "1.3"},
-		{"ProxyType", "HTTP"}, {"ProxyAddr", "127.0.0.1"}, {"ProxyPort", "9"},
+		{"ProxyType", "HTTP"}, {"ProxyAddr", deadEnd()}, {"ProxyPort", "9"},
 		{"AutomaticJavaDownload", "false"}, {"AutomaticJavaSwitch", "false"}, {"UserAskedAboutAutomaticJavaDownload", "true"}, {"IgnoreJavaWizard", "true"},
 		{"AutoUpdate", "false"}, {"Analytics", "false"}, {"AnalyticsSeen", "2"},
 		{"ShowConsole", "false"}, {"AutoCloseConsole", "true"}, {"ShowConsoleOnError", "true"}, {"LowMemWarning", "false"},

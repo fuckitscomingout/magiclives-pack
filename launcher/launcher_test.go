@@ -453,10 +453,20 @@ func TestOfflineProfile(t *testing.T) {
 	l := home(t)
 	complete(t, l)
 	lay := l.lay
+	words := filepath.Join(offlineDir(lay), "translations")
 	for i := 0; i < 2; i++ { // the second start finds the first one's profile
 		if err := writeOfflineProfile(lay, 5000); err != nil {
 			t.Fatal(err)
 		}
+		if i == 0 { // no list of languages yet: Prism gets an empty one, or it would never stop asking for it
+			has(t, readText(filepath.Join(words, "index_v2.json")), "MMC-TRANSLATION-INDEX")
+			put(t, "", words, "index_v2.json.Xy12") // left behind by a start that was broken off
+			put(t, "the list", lay.Data, "translations", "index_v2.json")
+			put(t, "Wörter", lay.Data, "translations", "mmc_de_DE.qm")
+		}
+	}
+	if readText(filepath.Join(words, "index_v2.json")) != "the list" || readText(filepath.Join(words, "mmc_de_DE.qm")) != "Wörter" || fileExists(filepath.Join(words, "index_v2.json.Xy12")) {
+		t.Error("Prism's languages were not taken over cleanly")
 	}
 	accounts := readText(filepath.Join(offlineDir(lay), "accounts.json"))
 	has(t, accounts, "Player_One", `"ownsMinecraft": true`, `"active": true`)

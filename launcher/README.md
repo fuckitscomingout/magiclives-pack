@@ -59,10 +59,11 @@ For scripts and tests:
 | `window_*.go` | the window: WebView2 on Windows, WKWebView on macOS, a browser app window on Linux |
 | `nonetwork.go` | options that stop the browser engine from contacting anything by itself |
 
-**The offline profile** is a second Prism folder, `<install folder>/offline`. Its proxy points at port 9 of this
-computer, where nothing answers, so whatever Prism tries by itself stops there. Its big folders are links to the ones
-the game already has: nothing is stored twice and the worlds are the same. It knows the player's name but holds no
-account keys. **Never delete it with `os.RemoveAll`:** the links lead to the player's worlds.
+**The offline profile** is a second Prism folder, `<install folder>/offline`. Its proxy is a dead end (`deadEnd` in
+`profile.go`: port 9 of this computer, on Windows the address 0.0.0.0), so whatever Prism tries by itself stops there.
+Its big folders are links to the ones the game already has: nothing is stored twice and the worlds are the same. It
+knows the player's name but holds no account keys. **Never delete it with `os.RemoveAll`:** the links lead to the
+player's worlds.
 
 **The page** is `assets/ui`. Everything you see is drawn in square cells about 3 screen pixels wide:
 
