@@ -61,7 +61,8 @@ float strands(vec2 p, float t){
 vec2 lids(vec2 p){
   float x = min(abs(p.x), 1.0), sh = pow(1.0 - x * x, 0.86) * (1.0 - 0.16 * x);
   float wob = (noise(vec2(p.x * 5.0 + 3.0, uTime * 0.25)) - 0.5) * 0.035;
-  return vec2(mix(0.17 * sh, -0.56 * sh, uOpen) + wob * (0.4 + uOpen), mix(0.17 * sh + 0.004, 0.44 * sh, uOpen) - wob);
+  float sag = 0.032 * sin(p.x * 3.4 + 0.9) * sh * (1.0 - uOpen); // half shut, a lid would otherwise be as straight as a ruler
+  return sag + vec2(mix(0.17 * sh, -0.56 * sh, uOpen) + wob * (0.4 + uOpen), mix(0.17 * sh + 0.004, 0.44 * sh, uOpen) - wob);
 }
 float eyeR(){ return uEyeR * (1.0 + 0.010 * (sin(uTime * 0.8) * 0.5 + 0.5) + 0.012 * uBeat); }
 
@@ -139,7 +140,9 @@ void main(){
   vec3 t1 = normalize(cross(vec3(0.0, 1.0, 0.0), g)), t2 = cross(g, t1);
   vec2 dir = vec2(dot(n, t1), dot(n, t2)), cs = normalize(dir + 1e-5);
   float q = acos(clamp(dot(n, g), -1.0, 1.0)) / 0.435;
-  float lidShade = smoothstep(0.0, 0.26, -dTop) * (0.45 + 0.55 * smoothstep(0.0, 0.10, -dBot));
+  // the lids' shadow fits the opening: through a slit the ball still runs from dark to light, so it stays round
+  float gap = l.y - l.x, slit = 1.0 - smoothstep(0.10, 0.50, gap);
+  float lidShade = smoothstep(0.0, min(gap * 0.95, 0.26), -dTop) * (0.45 + 0.55 * smoothstep(0.0, min(gap * 0.5, 0.10), -dBot)) * (1.0 - 0.38 * slit);
   float diff = clamp(dot(n, KEY), 0.0, 1.0);
   if (q < 1.0) {
     float fib = noise3(vec3(cs * 7.0, q * 2.2)) * 0.6 + noise3(vec3(cs * 17.0, q * 3.0 + 5.0)) * 0.4;
