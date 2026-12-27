@@ -11,7 +11,7 @@ func shq(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "
 func starterScript(lay layout) string {
 	return fmt.Sprintf("#!/bin/bash\n# FleshCraft starter (made by FleshCraft Setup)\nL=%s\n"+
 		"if [ -x \"$L\" ]; then exec \"$L\" --play; fi\n"+
-		"exec osascript -e 'display dialog \"The FleshCraft launcher is missing. Open FleshCraft Setup again to put it back.\" with title \"FleshCraft\" buttons {\"OK\"} default button 1'\n",
+		"exec osascript -e 'display dialog \"The FleshCraft launcher is missing. Open FleshCraft Launcher again to put it back.\" with title \"FleshCraft\" buttons {\"OK\"} default button 1'\n",
 		shq(lay.Starter))
 }
 
