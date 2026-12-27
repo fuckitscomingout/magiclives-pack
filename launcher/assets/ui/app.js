@@ -77,7 +77,7 @@ function take(s) {
   const kit = s.kit;
   text('#setup-lead', kit ? 'It is already on this computer.' : 'The game files are missing.');
   text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}. Nothing is downloaded.` : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
-  part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit;
+  part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); part('#setup-choose').reveal(!!kit);
   text('#signin-text', s.needs === 'game'
     ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. This button opens Prism. Sign in there with your Microsoft account and press Launch once, so Prism can fetch Minecraft. After that, FleshCraft plays without the internet.'
     : 'FleshCraft plays offline, but Minecraft needs to see once that you own it. This button opens Prism. Add your Microsoft account there, and this screen moves on by itself.');
@@ -90,7 +90,7 @@ function take(s) {
     text('#launching-status', j.status || 'Waking it up'); text('#launching-detail', j.detail || '');
     if (feel.step !== j.percent) { feel.step = j.percent; feel.since = clock; } // between two real steps it creeps on a little, so a long step does not look stuck
     feel.progress = Math.min(1, (j.percent || 0) / 100 + (j.percent < 100 ? 0.07 * (1 - Math.exp((feel.since - clock) / 6)) : 0));
-    part('#launching-vein').want = bloodWant = feel.progress; $('#launching-stop').hidden = s.phase === 'playing' || !s.canStop;
+    part('#launching-vein').want = bloodWant = feel.progress; part('#launching-stop').reveal(s.phase !== 'playing' && s.canStop);
   } else bloodWant = 0;
   text('#error-text', s.error || ''); text('#error-t', s.errorTitle || 'It would not start');
   follow(first);
@@ -162,8 +162,9 @@ let running = null;
 const feel = { flinch: 0, memory: 0.5, progress: 0, dive: 0, flood: 0, eager: 0, heart: 0, beat: 0, blink: 1, blinkAt: 3, lookAt: 0, gx: 0, gy: 0, wx: 0, wy: 0, woke: 0 };
 let clock = 0;
 function settle(first) {
-    const v = scene.v, w = VIEWS[screen];
+  const v = scene.v, w = VIEWS[screen];
   v.eyeX = grid.w * w.x; v.eyeY = grid.h * w.y; v.eyeR = grid.w * w.r; v.throat = w.throat || 0; v.wordInk = w.word ? (first ? 0 : 1) : 0; v.calmX = Math.min(grid.w * 0.47, 200);
+  v.wordX = 0; v.wordY = grid.short ? -4 : 2;
   v.calm = w.throat ? 0.85 : 1; if (first) { v.open = 0; v.level = 0; }
   if (w.throat) { v.travel = 0; v.end = 0; }
 }
@@ -276,7 +277,7 @@ async function start() {
   build();
   try {
     scene = new Scene($('#scene')); veil = new Veil($('#veil'));
-    const im = new Image(); im.src = 'word.png'; await im.decode(); scene.setWord(im); scene.v.wordX = 0; scene.v.wordY = 2;
+    const im = new Image(); im.src = 'word.png'; await im.decode(); scene.setWord(im); 
     $('#scene').addEventListener('webglcontextlost', () => location.reload());
   } catch (e) { console.warn('no WebGL, using the plain look:', e.message); veil = null; const c = $('#scene'), n = c.cloneNode(); c.replaceWith(n); scene = new Plain(n); await scene.load('word.png'); }
   resize(); requestAnimationFrame(frame); poll();

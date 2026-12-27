@@ -27,14 +27,16 @@ export function noise(x, y) {
   return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
 }
 
-// The grid: how many device pixels one cell has, and the same in CSS pixels. Everything is a multiple of it.
-export const grid = { dev: 3, c: 3, w: 0, h: 0 };
-export function measureGrid(cols = 393, rows = 247) {
+// The grid: how many device pixels one cell has, and the same in CSS pixels. Everything is a multiple of it. A cell is as
+// big as it can be while the layout still fits, which takes 360 by 225 cells; "short" windows get tighter margins.
+export const grid = { dev: 3, c: 3, w: 0, h: 0, short: false };
+export function measureGrid(cols = 360, rows = 225) {
   const d = window.devicePixelRatio || 1;
-  grid.dev = Math.max(2, Math.round(Math.min(innerWidth / cols, innerHeight / rows) * d)); grid.c = grid.dev / d;
-  grid.w = Math.ceil(innerWidth / grid.c); grid.h = Math.ceil(innerHeight / grid.c);
+  grid.dev = Math.max(2, Math.floor(Math.min(innerWidth / cols, innerHeight / rows) * d + 0.01)); grid.c = grid.dev / d;
+  grid.w = Math.ceil(innerWidth / grid.c); grid.h = Math.ceil(innerHeight / grid.c); grid.short = innerHeight / grid.c < 240;
   const s = document.documentElement.style;
   s.setProperty('--c', grid.c + 'px'); s.setProperty('--cols', Math.floor(innerWidth / grid.c)); s.setProperty('--rows', Math.floor(innerHeight / grid.c));
+  document.documentElement.classList.toggle('short', grid.short);
 }
 
 // Each of these fonts has one size at which a pixel of the font is exactly one cell.
@@ -80,8 +82,13 @@ class Surface {
     this.wipe(); this.w = w; this.h = h; this.px = new Int32Array(w * h);
     this.host.style.width = `calc(var(--c) * ${w})`; this.host.style.height = `calc(var(--c) * ${h})`;
   }
-  // place finds the part's position on the window's grid, so its dots line up with the scene's.
-  place() { const r = this.host.getBoundingClientRect(); this.ox = Math.round(r.left / grid.c); this.oy = Math.round(r.top / grid.c); }
+  // place finds the part's position on the window's grid, so its dots line up with the scene's. A hidden part has none.
+  place() {
+    const r = this.host.getBoundingClientRect(); if (this.host.hidden) { this.ox = undefined; return; }
+    this.ox = Math.round(r.left / grid.c); this.oy = Math.round(r.top / grid.c);
+  }
+  // reveal shows or hides the part for good, not as part of a screen change.
+  reveal(on) { if (this.host.hidden === !on) return; this.wipe(); this.host.hidden = !on; this.place(); this.idle = 0; this.dirty = true; }
   each(fn) {
     if (this.ox === undefined || !this.px) return;
     const { ox, oy, w, h } = this, n = Math.min(w, page.w - ox);
@@ -170,6 +177,7 @@ export class PixelButton extends Surface {
     this.size(w, h); if (this.kind === 'slab') this.meat = muscle(w * 2, h);
   }
   draw(t, dt, beat = 0) {
+    if (this.ox === undefined) return;
     const go = (v, to, up, down) => v + clamp(to - v, -dt / down, dt / up), off = this.el.disabled;
     const lit = keys && document.activeElement === this.el;
     if (lit && !this.lit) { this.sx = 0; this.sy = this.h / 2; this.wantHover = 1; } else if (!lit && this.lit && !this.el.matches(':hover')) this.wantHover = 0;

@@ -23,7 +23,7 @@ export class Plain {
   draw() {
     const { page: p, px, w, h, word, v } = this, key = [p.from, p.to, v.wordInk > 0].join(); if (p.to <= p.from && key === this.last) return;
     this.last = key; px.set(this.back);
-    if (v.wordInk > 0) for (let y = 0; y < word.h; y++) for (let x = 0; x < word.w; x++) if (word.d[(y * word.w + x) * 4] > 127) px[(y + 2) * w + x] = y > 53 ? 0xff1e15b9 | 0 : 0xffc6dced | 0;
+    if (v.wordInk > 0) for (let y = Math.max(0, -v.wordY); y < word.h; y++) for (let x = 0; x < word.w; x++) if (word.d[(y * word.w + x) * 4] > 127) px[(y + v.wordY) * w + x] = y > 53 ? 0xff1e15b9 | 0 : 0xffc6dced | 0;
     for (let i = 0; i < px.length; i++) if (p.px[i]) px[i] = p.px[i];
     this.ctx.putImageData(this.img, 0, 0); p.clean();
   }

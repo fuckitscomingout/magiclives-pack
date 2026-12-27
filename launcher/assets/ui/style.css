@@ -39,6 +39,13 @@ h1 + .body { margin-top: calc(var(--c) * 6); }
 #launching h2 { margin-bottom: calc(var(--c) * 2); }
 #launching-detail { min-height: calc(var(--c) * 8); margin-bottom: calc(var(--c) * 7); }
 
+/* a short window, like the one a small laptop has room for: the same things, closer together */
+.short .screen { padding-top: calc(var(--c) * 10); padding-bottom: calc(var(--c) * 7); }
+.short .foot { margin-top: calc(var(--c) * 7); }
+.short .pair { margin-top: calc(var(--c) * 6); }
+.short .hint { min-height: calc(var(--c) * 16); margin-bottom: calc(var(--c) * 6); }
+.short #setup .foot { display: none; }
+
 button { flex: none; appearance: none; background: none; border: 0; color: inherit; font: inherit; display: block; position: relative; outline: none; }
 button:not(:disabled) { cursor: pointer; }
 .rows button + button { margin-top: 0; }
