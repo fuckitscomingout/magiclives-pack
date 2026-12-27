@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -17,13 +15,6 @@ type layout struct {
 	Inst     string // the FleshCraft instance folder
 	MC       string // the instance's game folder (.minecraft)
 	Starter  string // the installed copy of this program that the Desktop icon runs
-}
-
-func rootFromEnv(def string) string {
-	if v := os.Getenv("ML_ROOT"); v != "" {
-		return v
-	}
-	return def
 }
 
 // windowsLayout: LOCALAPPDATA/MagicLives with a portable Prism in Prism (same as 1.1.x).
@@ -54,15 +45,13 @@ func macLayout(home, mlRoot string) layout {
 		Data: data, Starter: j(root, "fleshcraft-launcher"), Inst: inst, MC: j(inst, ".minecraft")}
 }
 
-func finishLayout(l layout) layout {
-	l.Inst = filepath.Join(l.Data, "instances", instanceFolder)
-	l.MC = filepath.Join(l.Inst, ".minecraft")
-	return l
-}
-
+// platformKey names this kind of computer the way a kit does.
 func platformKey() string {
 	if runtime.GOOS == "darwin" {
 		return "darwin"
 	}
 	return runtime.GOOS + "-" + runtime.GOARCH
 }
+
+// javaKey does the same for Java, which on a Mac differs between Apple and Intel processors.
+const javaKey = runtime.GOOS + "-" + runtime.GOARCH

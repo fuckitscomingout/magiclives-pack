@@ -2,6 +2,7 @@ package main
 
 import (
 	"os/exec"
+	"strconv"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -15,15 +16,20 @@ func totalRAMMB() int {
 	return int(v / (1 << 20))
 }
 
-func hideWindow(cmd *exec.Cmd) {}
-
-func prismRunning(lay layout) bool {
-	return exec.Command("/usr/bin/pgrep", "-f", lay.PrismApp+"/").Run() == nil
+func processes(lay layout) (list []process) {
+	out, _ := exec.Command("/bin/ps", "-axww", "-o", "pid=,command=").Output()
+	for _, l := range strings.Split(string(out), "\n") {
+		id, line, _ := strings.Cut(strings.TrimSpace(l), " ")
+		if ours, game := ofFleshCraft(lay, line); ours && !strings.HasPrefix(line, "/usr/bin/open") {
+			pid, _ := strconv.Atoi(id)
+			list = append(list, process{pid, game})
+		}
+	}
+	return list
 }
 
-func startPrism(lay layout) error {
-	args := append([]string{"-n", "-a", lay.PrismApp, "--args"}, prismArgs(lay, hasAccount(lay))...)
-	return exec.Command("/usr/bin/open", args...).Run()
+func startPrism(lay layout, args ...string) error {
+	return exec.Command("/usr/bin/open", append([]string{"-n", "-a", lay.PrismApp, "--args"}, args...)...).Run()
 }
 
 func copyToClipboard(text string) error {
@@ -32,4 +38,10 @@ func copyToClipboard(text string) error {
 	return cmd.Run()
 }
 
-func openURL(u string) error { return exec.Command("/usr/bin/open", u).Start() }
+func openFolder(p string) error { return exec.Command("/usr/bin/open", p).Start() }
+
+func chooseFile() (string, error) {
+	const script = `POSIX path of (choose file with prompt "Choose FleshCraft-Files: the zip, or fleshcraft-files.json in the folder")`
+	out, _ := exec.Command("/usr/bin/osascript", "-e", script).Output()
+	return strings.TrimSpace(string(out)), nil
+}

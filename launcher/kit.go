@@ -1,0 +1,394 @@
+package main
+
+import (
+	"archive/zip"
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+)
+
+// A kit is everything a new computer needs to install FleshCraft without the internet: a folder called FleshCraft-Files
+// (or that folder as a zip) that sits next to the launcher or is chosen by the player. tools/make-kit.py builds it.
+//
+//	fleshcraft-files.json   what is inside, with the size and SHA-256 of every file
+//	pack/                   mods, configs and shaders, exactly as they go into the game folder
+//	engine/                 Prism Launcher, one archive for each system
+//	java/                   Java 17, one archive for each system
+//	minecraft/              only in a personal kit made from your own install: Minecraft's own files
+const (
+	kitFolder   = "FleshCraft-Files"
+	kitListFile = "fleshcraft-files.json"
+)
+
+type kitFile struct {
+	Path   string `json:"path"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
+}
+
+type kitPart struct {
+	File    string `json:"file"`
+	Version string `json:"version"`
+}
+
+type kitList struct {
+	Format    int                `json:"format"`
+	Version   string             `json:"version"`
+	Minecraft string             `json:"minecraft"`
+	Forge     string             `json:"forge"`
+	Keep      []string           `json:"keep"` // settings files that stay as the player left them
+	Engine    map[string]kitPart `json:"engine"`
+	Java      map[string]kitPart `json:"java"`
+	Files     []kitFile          `json:"files"`
+}
+
+type kit struct {
+	kitList
+	Name string // what the page calls it
+	Path string // the folder or the zip
+}
+
+// open gives access to the kit's files, whether it is a folder or a zip (with or without a top folder).
+func (k *kit) open() (fs.FS, func(), error) { return openKit(k.Path) }
+
+func openKit(p string) (fs.FS, func(), error) {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return nil, nil, err
+	}
+	if fi.IsDir() {
+		return os.DirFS(p), func() {}, nil
+	}
+	zr, err := zip.OpenReader(p)
+	if err != nil {
+		return nil, nil, err
+	}
+	var files fs.FS = zr
+	if _, err := fs.Stat(files, kitListFile); err != nil {
+		if m, _ := fs.Glob(files, "*/"+kitListFile); len(m) == 1 {
+			files, _ = fs.Sub(files, path.Dir(m[0]))
+		}
+	}
+	return files, func() { zr.Close() }, nil
+}
+
+func readKit(p string) (*kit, error) {
+	if filepath.Base(p) == kitListFile {
+		p = filepath.Dir(p)
+	}
+	files, done, err := openKit(p)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	b, err := fs.ReadFile(files, kitListFile)
+	if err != nil {
+		return nil, err
+	}
+	k := &kit{Name: filepath.Base(p), Path: p}
+	if err := json.Unmarshal(b, &k.kitList); err != nil {
+		return nil, err
+	}
+	if k.Format != 1 || k.Minecraft == "" || k.Forge == "" || len(k.Files) == 0 {
+		return nil, fmt.Errorf("%s is not a FleshCraft kit this launcher can read", k.Name)
+	}
+	for _, f := range k.Files {
+		if !safePath(f.Path) {
+			return nil, fmt.Errorf("the kit names a file outside its folder: %q", f.Path)
+		}
+	}
+	return k, nil
+}
+
+// safePath accepts only plain relative paths, so a damaged or hostile kit cannot write outside the game folder.
+func safePath(p string) bool {
+	return p != "." && fs.ValidPath(p) && !strings.ContainsAny(p, "\\:\x00")
+}
+
+// findKit looks at the place chosen last, then next to the launcher, then in the launcher's own folder.
+func findKit(chosen string, lay layout) *kit {
+	try := []string{}
+	if chosen != "" {
+		try = append(try, chosen)
+	}
+	dirs := []string{lay.Root}
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Dir(exe)
+		if i := strings.Index(exe, ".app/Contents/MacOS/"); runtime.GOOS == "darwin" && i > 0 {
+			dir = filepath.Dir(exe[:i])
+		}
+		dirs = append([]string{dir}, dirs...)
+	}
+	for _, d := range dirs {
+		try = append(try, filepath.Join(d, kitFolder))
+		zips, _ := filepath.Glob(filepath.Join(d, kitFolder+"*.zip"))
+		sort.Sort(sort.Reverse(sort.StringSlice(zips)))
+		try = append(try, zips...)
+	}
+	for _, p := range try {
+		if fileExists(p) {
+			if k, err := readKit(p); err == nil {
+				return k
+			}
+		}
+	}
+	return nil
+}
+
+// installed is <Root>/installed-files.json: what the last kit put into the game folder, so the next one can tidy up.
+type installed struct {
+	Version string   `json:"version"`
+	Files   []string `json:"files"`
+}
+
+func (l *launcher) installedFile() string { return filepath.Join(l.lay.Root, "installed-files.json") }
+
+// earlierFiles lists what was put into the game folder before: by this launcher, or by the updater of launchers up to 1.1.3.
+func (l *launcher) earlierFiles() []string {
+	var in installed
+	if json.Unmarshal([]byte(readText(l.installedFile())), &in) == nil && len(in.Files) > 0 {
+		return in.Files
+	}
+	var old struct {
+		Cached map[string]struct {
+			Location string `json:"cachedLocation"`
+		} `json:"cachedFiles"`
+	}
+	json.Unmarshal([]byte(readText(filepath.Join(l.lay.MC, "packwiz.json"))), &old)
+	var out []string
+	for _, f := range old.Cached {
+		if f.Location != "" {
+			out = append(out, filepath.ToSlash(f.Location))
+		}
+	}
+	return out
+}
+
+// copyChecked copies one file of the kit and fails when its content is not what the list promises.
+// A file that is already there with the right content is left alone.
+func copyChecked(files fs.FS, f kitFile, dest string, tick func(int64)) (changed bool, err error) {
+	if fi, err := os.Stat(dest); err == nil && fi.Size() == f.Size {
+		if sum, err := sha256Of(dest); err == nil && strings.EqualFold(sum, f.SHA256) {
+			tick(f.Size)
+			return false, nil
+		}
+	}
+	in, err := files.Open(f.Path)
+	if err != nil {
+		return false, &problem{"The files are not complete", "FleshCraft-Files is missing " + f.Path + ". Copy the whole folder again, then try again."}
+	}
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return false, err
+	}
+	sum := newSHA()
+	if err := writeFrom(dest+".new", io.TeeReader(&ticking{in, tick}, sum), 0o644); err != nil {
+		os.Remove(dest + ".new")
+		return false, err
+	}
+	if !strings.EqualFold(sum.hex(), f.SHA256) {
+		os.Remove(dest + ".new")
+		return false, &problem{"A file is damaged", f.Path + " in FleshCraft-Files is not the original file. Copy the folder again, then try again."}
+	}
+	return true, os.Rename(dest+".new", dest)
+}
+
+type ticking struct {
+	r    io.Reader
+	tick func(int64)
+}
+
+func (t *ticking) Read(b []byte) (int, error) { n, err := t.r.Read(b); t.tick(int64(n)); return n, err }
+
+// install puts FleshCraft together from the kit. It repairs and updates an existing install the same way, and never
+// touches worlds, screenshots, options or mods the player added.
+func (l *launcher) install() error {
+	l.openLog("setup-log.txt")
+	l.progress(1, "Looking at the files", "")
+	lay, k := l.lay, l.kit
+	if k == nil {
+		if k = findKit("", lay); k == nil {
+			return &problem{"The game files are missing", "Put the FleshCraft-Files folder next to this launcher, or choose it, then try again."}
+		}
+	}
+	if prism, game := running(lay); prism || game {
+		return &problem{"FleshCraft is open", "Close Minecraft and Prism Launcher first, then try again."}
+	}
+	files, done, err := k.open()
+	if err != nil {
+		return err
+	}
+	defer done()
+	l.say(fmt.Sprintf("Installing FleshCraft %s (Minecraft %s, Forge %s) from %s", k.Version, k.Minecraft, k.Forge, k.Path))
+
+	byPath := map[string]kitFile{}
+	for _, f := range k.Files {
+		byPath[f.Path] = f
+	}
+	engine, needEngine := l.wantEngine(k)
+	java, needJava := k.Java[javaKey], findJava(lay) == ""
+	if needEngine && byPath[engine.File].Path == "" {
+		return &problem{"Not for this computer", "FleshCraft-Files has no Prism Launcher for this kind of computer (" + platformKey() + ")."}
+	}
+	if needJava && byPath[java.File].Path == "" {
+		return &problem{"Not for this computer", "FleshCraft-Files has no Java for this kind of computer (" + javaKey + ")."}
+	}
+
+	// the whole job, in bytes, for an honest percentage
+	var total, did int64
+	for _, f := range k.Files {
+		if strings.HasPrefix(f.Path, "pack/") || strings.HasPrefix(f.Path, "minecraft/") || (needEngine && f.Path == engine.File) || (needJava && f.Path == java.File) {
+			total += f.Size
+		}
+	}
+	status, detail := "", ""
+	tick := func(n int64) {
+		did += n
+		l.progress(2+96*float64(did)/float64(max(total, 1)), status, detail)
+	}
+	if needEngine {
+		status, detail = "Setting up the engine", "Prism Launcher "+engine.Version
+		if err := l.unpackPart(files, byPath[engine.File], tick, func(arc string) error { return unpackPrism(arc, lay) }); err != nil {
+			return err
+		}
+		os.WriteFile(filepath.Join(lay.Root, prismVersionFile), []byte(engine.Version+" "+platformKey()), 0o644)
+		l.say("Installed Prism Launcher " + engine.Version)
+	}
+	if needJava {
+		status, detail = "Setting up Java", "Java "+java.Version
+		if err := l.unpackPart(files, byPath[java.File], tick, func(arc string) error { return unpackJava(arc, lay) }); err != nil {
+			return err
+		}
+		if findJava(lay) == "" {
+			return fmt.Errorf("the Java in the kit has no java program inside")
+		}
+		l.say("Installed Java " + java.Version)
+	}
+
+	keep := map[string]bool{}
+	for _, p := range k.Keep {
+		keep[p] = true
+	}
+	var mine []string
+	for _, f := range k.Files {
+		if rest, ok := strings.CutPrefix(f.Path, "minecraft/"); ok {
+			status, detail = "Copying Minecraft", path.Base(rest)
+			if _, err := copyChecked(files, f, filepath.Join(lay.Data, filepath.FromSlash(rest)), tick); err != nil {
+				return err
+			}
+			continue
+		}
+		rest, ok := strings.CutPrefix(f.Path, "pack/")
+		if !ok {
+			continue
+		}
+		mine = append(mine, rest)
+		dest := filepath.Join(lay.MC, filepath.FromSlash(rest))
+		status, detail = "Copying the mods", path.Base(rest)
+		if !strings.HasPrefix(rest, "mods/") {
+			status = "Copying the settings"
+		}
+		if keep[rest] && fileExists(dest) {
+			tick(f.Size)
+			continue
+		}
+		changed, err := copyChecked(files, f, dest, tick)
+		if err != nil {
+			return err
+		}
+		if changed {
+			l.say("   copied " + rest)
+		}
+	}
+	l.tidy(mine)
+
+	l.progress(98, "Finishing", "Settings and Desktop icon")
+	if err := writeInstance(lay, k.Minecraft, k.Forge, l.memory()); err != nil {
+		return err
+	}
+	if err := configurePrism(lay); err != nil {
+		return err
+	}
+	b, _ := json.MarshalIndent(installed{k.Version, mine}, "", " ")
+	os.WriteFile(l.installedFile(), b, 0o644)
+	os.Remove(filepath.Join(lay.MC, "packwiz.json")) // the old updater's notes no longer match; without them it checks everything afresh
+	if err := makeShortcuts(l, lay); err != nil {
+		l.say("The Desktop icon could not be made: " + err.Error())
+	}
+	l.change(func(s *settings) { s.KitPath = k.Path })
+	l.progress(100, "It is ready", "")
+	l.say("FleshCraft " + k.Version + " is installed in " + lay.Root)
+	return nil
+}
+
+// tidy moves files that an earlier version installed and this one no longer has (an old mod, for example) out of the
+// game folder. They are kept in <Root>/replaced, not deleted.
+func (l *launcher) tidy(now []string) {
+	have := map[string]bool{}
+	for _, p := range now {
+		have[p] = true
+	}
+	for _, p := range l.earlierFiles() {
+		if have[p] || !safePath(p) || !strings.Contains(p, "/") {
+			continue
+		}
+		from, to := filepath.Join(l.lay.MC, filepath.FromSlash(p)), filepath.Join(l.lay.Root, "replaced", filepath.FromSlash(p))
+		if !fileExists(from) {
+			continue
+		}
+		os.MkdirAll(filepath.Dir(to), 0o755)
+		os.Remove(to)
+		if err := os.Rename(from, to); err == nil {
+			l.say("   moved an older file away: " + p)
+		}
+	}
+}
+
+// unpackPart copies one archive out of the kit (checking it on the way) and unpacks it.
+func (l *launcher) unpackPart(files fs.FS, f kitFile, tick func(int64), unpack func(string) error) error {
+	tmp, err := os.MkdirTemp("", "fleshcraft-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	arc := filepath.Join(tmp, path.Base(f.Path))
+	if _, err := copyChecked(files, f, arc, tick); err != nil {
+		return err
+	}
+	return unpack(arc)
+}
+
+// wantEngine says whether Prism has to be unpacked: when there is none yet, or the kit has a newer one.
+func (l *launcher) wantEngine(k *kit) (kitPart, bool) {
+	part := k.Engine[platformKey()]
+	if !fileExists(l.lay.PrismExe) {
+		return part, true
+	}
+	have, _, _ := strings.Cut(strings.TrimSpace(readText(filepath.Join(l.lay.Root, prismVersionFile))), " ")
+	return part, part.File != "" && have != "" && newer(part.Version, have)
+}
+
+// newer compares version numbers part by part: 12.0.0 is newer than 9.4.1.
+func newer(a, b string) bool {
+	x, y := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < max(len(x), len(y)); i++ {
+		var p, q int
+		if i < len(x) {
+			fmt.Sscan(x[i], &p)
+		}
+		if i < len(y) {
+			fmt.Sscan(y[i], &q)
+		}
+		if p != q {
+			return p > q
+		}
+	}
+	return false
+}

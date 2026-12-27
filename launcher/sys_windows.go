@@ -31,16 +31,16 @@ func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
 }
 
-// prismRunning says whether our own Prism (or the game it started) is running. Other Prism installs don't count.
-func prismRunning(lay layout) bool {
+// processes lists our own Prism and the Java it started, by where their programs are on the disk.
+func processes(lay layout) (list []process) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
-		return false
+		return nil
 	}
 	defer windows.CloseHandle(snap)
 	var pe windows.ProcessEntry32
 	pe.Size = uint32(unsafe.Sizeof(pe))
-	prefix := strings.ToLower(filepath.Clean(lay.PrismDir)) + string(os.PathSeparator)
+	folder, java := strings.ToLower(filepath.Clean(lay.PrismDir))+`\`, strings.ToLower(filepath.Clean(findJava(lay)))
 	for err = windows.Process32First(snap, &pe); err == nil; err = windows.Process32Next(snap, &pe) {
 		name := strings.ToLower(windows.UTF16ToString(pe.ExeFile[:]))
 		if name != "prismlauncher.exe" && name != "javaw.exe" && name != "java.exe" {
@@ -54,26 +54,29 @@ func prismRunning(lay layout) bool {
 		n := uint32(len(buf))
 		e = windows.QueryFullProcessImageName(h, 0, &buf[0], &n)
 		windows.CloseHandle(h)
-		if e == nil && strings.HasPrefix(strings.ToLower(windows.UTF16ToString(buf[:n])), prefix) {
-			return true
+		if at := strings.ToLower(windows.UTF16ToString(buf[:n])); e == nil && (strings.HasPrefix(at, folder) || at == java) {
+			list = append(list, process{int(pe.ProcessID), name != "prismlauncher.exe"})
 		}
 	}
-	return false
+	return list
 }
 
-func startPrism(lay layout) error {
-	cmd := exec.Command(lay.PrismExe, prismArgs(lay, hasAccount(lay))...)
+func startPrism(lay layout, args ...string) error {
+	cmd := exec.Command(lay.PrismExe, args...)
 	cmd.Dir = lay.PrismDir
-	return cmd.Start()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
 }
 
 func copyToClipboard(text string) error {
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", "$input | Set-Clipboard")
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", "[Console]::InputEncoding=[Text.Encoding]::UTF8;[Console]::In.ReadToEnd() | Set-Clipboard")
 	hideWindow(cmd)
 	cmd.Stdin = strings.NewReader(text)
 	return cmd.Run()
 }
 
-func openURL(u string) error {
-	return exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
+func openFolder(p string) error {
+	return exec.Command(filepath.Join(os.Getenv("SystemRoot"), "explorer.exe"), p).Start()
 }

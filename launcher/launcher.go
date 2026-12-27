@@ -1,0 +1,413 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+)
+
+// settings is <Root>/launcher.json: what the player chose in this launcher.
+type settings struct {
+	MemoryMB  int    `json:"memoryMB"`  // 0 means automatic
+	RightAway bool   `json:"rightAway"` // start the game as soon as the launcher opens
+	KitPath   string `json:"kitPath"`   // where the FleshCraft files were last found
+}
+
+// job is what the launcher is doing at the moment, for the page to show.
+type job struct {
+	Percent float64 `json:"percent"`
+	Status  string  `json:"status"`
+	Detail  string  `json:"detail"`
+}
+
+// problem is an error with a short heading, both written for the player.
+type problem struct{ title, text string }
+
+func (p *problem) Error() string { return p.text }
+
+var errStopped = errors.New("stopped")
+
+type launcher struct {
+	lay layout
+
+	mu       sync.Mutex
+	set      settings
+	phase    string // idle, working, launching, playing, signin, error
+	job      job
+	trouble  problem
+	lastJob  string // what "Try again" repeats
+	kit      *kit
+	needs    string // "" ready, "game" Minecraft's own files are missing, "account" nobody has signed in yet
+	account  string
+	ready    bool // FleshCraft is installed
+	icon     bool // the Desktop icon exists and opens this version
+	note     string
+	looked   time.Time
+	stop     chan struct{}
+	lines    []string
+	logFile  *os.File
+	echo     bool
+	totalRAM int
+
+	onPlaying func() // called when the game's window is up
+}
+
+func newLauncher() *launcher {
+	l := &launcher{lay: getLayout(), phase: "idle", totalRAM: totalRAMMB()}
+	if b, err := os.ReadFile(l.settingsFile()); err != nil || json.Unmarshal(b, &l.set) != nil {
+		l.set = settings{MemoryMB: memoryOf(readText(filepath.Join(l.lay.Inst, "instance.cfg")), l.totalRAM)}
+	}
+	l.look()
+	return l
+}
+
+// memoryOf reads the memory an earlier launcher had set. The automatic amount counts as "automatic".
+func memoryOf(instanceCfg string, totalMB int) int {
+	mb := 0
+	fmt.Sscan(getCfg(instanceCfg, "MaxMemAlloc"), &mb)
+	if mb == autoRAM(totalMB) {
+		return 0
+	}
+	return mb
+}
+
+func (l *launcher) settingsFile() string { return filepath.Join(l.lay.Root, "launcher.json") }
+
+func (l *launcher) change(f func(*settings)) {
+	l.mu.Lock()
+	f(&l.set)
+	b, _ := json.MarshalIndent(l.set, "", "  ")
+	l.mu.Unlock()
+	os.MkdirAll(l.lay.Root, 0o755)
+	os.WriteFile(l.settingsFile(), append(b, '\n'), 0o644)
+}
+
+func (l *launcher) memory() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.set.MemoryMB > 0 {
+		return l.set.MemoryMB
+	}
+	return autoRAM(l.totalRAM)
+}
+
+// look checks what is on this computer: is FleshCraft installed, is Minecraft complete, are the install files near.
+func (l *launcher) look() {
+	l.lay = getLayout()
+	ready := fileExists(l.lay.PrismExe) && fileExists(filepath.Join(l.lay.Inst, "instance.cfg"))
+	needs, account := "", accountName(l.lay)
+	if missing := missingGameFiles(l.lay); len(missing) > 0 {
+		needs = "game"
+	} else if account == "" {
+		needs = "account"
+	}
+	icon := fileExists(filepath.Join(desktopDir(), desktopIconName)) && isThisProgram(l.lay.Starter)
+	l.mu.Lock()
+	chosen, have := l.set.KitPath, l.kit
+	l.mu.Unlock()
+	if have == nil || !fileExists(have.Path) {
+		have = findKit(chosen, l.lay)
+	}
+	l.mu.Lock()
+	l.ready, l.needs, l.account, l.icon, l.kit, l.looked = ready, needs, account, icon, have, time.Now()
+	if l.phase == "signin" && needs == "" {
+		l.phase = "idle" // the sign-in is done
+	}
+	l.mu.Unlock()
+}
+
+func (l *launcher) json() []byte {
+	l.mu.Lock()
+	idle, old := l.phase == "idle" || l.phase == "signin", time.Since(l.looked) > 2*time.Second
+	l.mu.Unlock()
+	if idle && old {
+		l.look() // so a kit folder dropped next to the launcher, or a finished sign-in, is noticed by itself
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var k any
+	if l.kit != nil {
+		k = map[string]string{"name": l.kit.Name, "version": l.kit.Version}
+	}
+	b, _ := json.Marshal(map[string]any{
+		"version": launcherVersion, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
+		"installed": l.ready, "needs": l.needs, "account": l.account, "icon": l.icon, "kit": k, "auto": l.set.RightAway,
+		"canStop": l.stop != nil, "note": l.note,
+		"ram": map[string]int{"total": l.totalRAM, "auto": autoRAM(l.totalRAM), "chosen": l.set.MemoryMB},
+	})
+	return b
+}
+
+func (l *launcher) setPhase(p string) { l.mu.Lock(); l.phase = p; l.mu.Unlock() }
+func (l *launcher) progress(percent float64, status, detail string) {
+	l.mu.Lock()
+	l.job = job{Percent: percent, Status: status, Detail: detail}
+	l.mu.Unlock()
+}
+
+// start runs one job in the background and sorts out how it ended. A second press while one runs does nothing.
+func (l *launcher) start(name, phase string, run func() error) {
+	l.mu.Lock()
+	if l.phase == "working" || l.phase == "launching" {
+		l.mu.Unlock()
+		return
+	}
+	l.phase, l.job, l.trouble, l.lastJob = phase, job{}, problem{}, name
+	l.mu.Unlock()
+	go func() {
+		err := run()
+		l.look()
+		switch {
+		case err == nil && name == "play":
+			l.setPhase("playing")
+			if l.onPlaying != nil {
+				l.onPlaying()
+			}
+		case err == nil, errors.Is(err, errStopped):
+			l.setPhase("idle")
+		default:
+			l.fail(name, err)
+		}
+	}()
+}
+
+// fail shows the error screen for a job.
+func (l *launcher) fail(name string, err error) {
+	var p *problem
+	if !errors.As(err, &p) {
+		f := friendly(name, err)
+		p = &f
+	}
+	l.say("Stopped: " + err.Error())
+	l.mu.Lock()
+	l.phase, l.trouble, l.lastJob = "error", *p, name
+	l.mu.Unlock()
+}
+
+func (l *launcher) busy() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.phase == "working" || l.phase == "launching"
+}
+
+func (l *launcher) lastJobWas(name string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.lastJob == name
+}
+
+func (l *launcher) startPlay() {
+	l.mu.Lock()
+	needs, ready := l.needs, l.ready
+	l.mu.Unlock()
+	if !ready {
+		l.setPhase("idle")
+		return
+	}
+	if needs != "" {
+		l.mu.Lock()
+		l.phase, l.note = "signin", ""
+		l.mu.Unlock()
+		return
+	}
+	l.start("play", "launching", l.play)
+}
+func (l *launcher) startInstall() { l.start("install", "working", l.install) }
+
+// retry repeats the job that failed.
+func (l *launcher) retry() {
+	l.mu.Lock()
+	last := l.lastJob
+	l.mu.Unlock()
+	if last == "install" {
+		l.startInstall()
+	} else {
+		l.startPlay()
+	}
+}
+
+// useKit takes the folder or zip the player chose. With FleshCraft already installed it repairs or updates it at once.
+func (l *launcher) useKit(p string) error {
+	k, err := readKit(p)
+	if err != nil {
+		l.say("Not a kit: " + p + ": " + err.Error())
+		return &problem{"Those are not the files", "Choose the FleshCraft-Files zip, or the file fleshcraft-files.json inside the FleshCraft-Files folder."}
+	}
+	l.change(func(s *settings) { s.KitPath = k.Path })
+	l.mu.Lock()
+	l.kit = k
+	if l.phase == "error" {
+		l.phase = "idle"
+	}
+	ready := l.ready
+	l.mu.Unlock()
+	if ready {
+		l.startInstall()
+	}
+	return nil
+}
+
+// checkSignIn is the button "I have done this" on the sign-in screen.
+func (l *launcher) checkSignIn() {
+	l.look()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	switch l.needs {
+	case "":
+		l.phase, l.note = "idle", ""
+	case "game":
+		l.note = "Not yet: some of Minecraft is still missing. In Prism, press Launch once and wait for the game to open."
+	default:
+		l.note = "Not yet: Prism has no account that owns Minecraft. Finish signing in there, then press this again."
+	}
+}
+
+func (l *launcher) back() {
+	l.mu.Lock()
+	if l.phase == "error" || l.phase == "signin" {
+		l.phase = "idle"
+	}
+	l.mu.Unlock()
+}
+
+func (l *launcher) stopPlay() {
+	l.mu.Lock()
+	if l.stop != nil {
+		close(l.stop)
+		l.stop = nil
+	}
+	l.mu.Unlock()
+}
+
+// friendly turns a technical error into a sentence a player can act on.
+func friendly(name string, err error) problem {
+	s := strings.ToLower(err.Error())
+	has := func(words ...string) bool {
+		for _, w := range words {
+			if strings.Contains(s, w) {
+				return true
+			}
+		}
+		return false
+	}
+	p := problem{title: "It would not start"}
+	if name == "install" {
+		p.title = "It would not install"
+	}
+	switch {
+	case has("no space", "not enough space", "disk full"):
+		p.text = "This disk is full. FleshCraft needs about 3 GB of free space. Make some room, then try again."
+	case has("used by another process", "access is denied", "in use", "text file busy"):
+		p.text = "A FleshCraft file is in use. Close Minecraft and Prism Launcher, then try again."
+	case has("permission denied", "read-only"):
+		p.text = "This computer would not let the launcher write to its folder. Check that " + getLayout().Root + " is not read-only, then try again."
+	default:
+		p.text = "Something got in the way: " + err.Error() + ". Try again. If it keeps happening, copy the details and send them to Idir."
+	}
+	return p
+}
+
+// ---- the log: what the launcher did, for "Copy details" ------------------------------------------------------------
+
+func (l *launcher) openLog(name string) {
+	os.MkdirAll(l.lay.Root, 0o755)
+	p := filepath.Join(l.lay.Root, name)
+	if b, err := os.ReadFile(p); err == nil && len(b) > 400_000 {
+		os.WriteFile(p, b[len(b)-200_000:], 0o644)
+	}
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return
+	}
+	l.mu.Lock()
+	if l.logFile != nil {
+		l.logFile.Close()
+	}
+	l.logFile = f
+	l.mu.Unlock()
+	l.say(fmt.Sprintf("FleshCraft launcher %s (%s/%s, %s)", launcherVersion, runtime.GOOS, runtime.GOARCH, time.Now().Format("2006-01-02")))
+}
+
+func (l *launcher) say(msg string) {
+	line := time.Now().Format("15:04:05") + " " + msg
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.lines = append(l.lines, line)
+	if len(l.lines) > 2000 {
+		l.lines = l.lines[len(l.lines)-1500:]
+	}
+	if l.logFile != nil {
+		fmt.Fprintln(l.logFile, line)
+	}
+	if l.echo {
+		fmt.Println(line)
+	}
+}
+
+func (l *launcher) details() string {
+	l.mu.Lock()
+	out := fmt.Sprintf("FleshCraft launcher %s (%s/%s), %d MB memory in this computer\n", launcherVersion, runtime.GOOS, runtime.GOARCH, l.totalRAM)
+	if l.trouble.text != "" {
+		out += l.trouble.title + ": " + l.trouble.text + "\n"
+	}
+	out += "\n" + strings.Join(l.lines, "\n") + "\n"
+	l.mu.Unlock()
+	if missing := missingGameFiles(l.lay); len(missing) > 0 {
+		out += "\nMinecraft files that are missing:\n" + strings.Join(missing, "\n") + "\n"
+	}
+	for _, p := range []string{prismLog(l.lay), gameLog(l.lay)} {
+		if t := tail(p, 60); t != "" {
+			out += "\nEnd of " + p + ":\n" + t + "\n"
+		}
+	}
+	return out
+}
+
+func tail(p string, n int) string {
+	lines := strings.Split(strings.TrimRight(readText(p), "\r\n"), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+var starterSeen struct {
+	sync.Mutex
+	at   time.Time
+	size int64
+	same bool
+}
+
+// isThisProgram says whether the file at p is a copy of the running program. It reads the file only when it changed.
+func isThisProgram(p string) bool {
+	fi, err := os.Stat(p)
+	exe, err2 := os.Executable()
+	if err != nil || err2 != nil {
+		return false
+	}
+	s := &starterSeen
+	s.Lock()
+	defer s.Unlock()
+	if !fi.ModTime().Equal(s.at) || fi.Size() != s.size {
+		a, _ := sha256Of(p)
+		b, _ := sha256Of(exe)
+		s.at, s.size, s.same = fi.ModTime(), fi.Size(), a == b
+	}
+	return s.same
+}
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+func readText(p string) string {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}

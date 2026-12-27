@@ -1,10 +1,10 @@
-// FleshCraft Setup / FleshCraft starter.
+// The FleshCraft launcher.
 //
-// One program does both jobs:
-//   - run with no arguments it installs or repairs FleshCraft (Prism Launcher, Java, the pack, a Desktop icon);
-//   - run with --play (the Desktop / Start Menu icon) it updates the launcher and the pack, then opens FleshCraft.
+// It installs FleshCraft from files that are already on this computer, lets the player choose the game's memory, and
+// starts the game. It never opens a network connection: there is no update check, no download and no server address in
+// this program. Its window is a page this program serves to itself on 127.0.0.1 (see ui.go).
 //
-// The game opens to the Minecraft main menu.
+// The game itself is started by Prism Launcher, in a separate offline profile (see profile.go).
 package main
 
 import (
@@ -13,25 +13,10 @@ import (
 )
 
 const (
-	launcherVersion  = "1.1.3"
-	packURLDefault   = "https://raw.githubusercontent.com/fuckitscomingout/magiclives-pack/main/pack.toml"
-	updateURLDefault = "https://github.com/fuckitscomingout/magiclives-pack/releases/latest/download/launcher.json"
-	prismAPIDefault  = "https://api.github.com/repos/PrismLauncher/PrismLauncher/releases/latest"
-	prismFallback    = "11.1.1"
-	instanceFolder   = "MagicLives" // folder name inside Prism's instances (kept from the first installs)
-	instanceName     = "FleshCraft" // name shown in Prism
-	serverAddr       = "15.235.4.37:25628"
+	launcherVersion = "1.2.0"
+	instanceFolder  = "MagicLives" // folder name inside Prism's instances (kept from the first installs)
+	instanceName    = "FleshCraft" // name shown in Prism, and the folder name in the offline profile
 )
-
-// download locations (variables so tests can point them at a local server)
-var (
-	bootstrapPinned = "https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar"
-	bootstrapSHA256 = "a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c"
-	bootstrapLatest = "https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest/download/packwiz-installer-bootstrap.jar"
-	installerLatest = "https://github.com/packwiz/packwiz-installer/releases/latest/download/packwiz-installer.jar"
-)
-
-func packURL() string { return env("ML_PACK_URL", packURLDefault) }
 
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
@@ -40,34 +25,23 @@ func env(k, def string) string {
 	return def
 }
 
-func modeFromArgs(args []string) string {
-	for _, a := range args {
-		if a == "--play" || a == "-play" {
-			return "play"
-		}
-	}
-	return "setup"
-}
-
 func main() {
-	mode := modeFromArgs(os.Args[1:])
-	cleanupOldLauncher()
-	st := newState(mode)
-	if os.Getenv("ML_NO_GUI") != "" {
+	l := newLauncher()
+	// for scripts and tests: ML_NO_GUI=install or ML_NO_GUI=play does the job without a window
+	if job := os.Getenv("ML_NO_GUI"); job != "" {
+		l.echo = true
 		var err error
-		if mode == "play" {
-			err = runPlay(st, true)
-		} else {
-			err = runSetup(st, 0)
-			if err == nil {
-				err = launchAfterSetup(st)
-			}
+		if job == "install" {
+			err = l.install()
+		}
+		if job == "play" {
+			err = l.play()
 		}
 		if err != nil {
-			st.say(fmt.Sprintf("Something went wrong: %v", err))
+			fmt.Println("Something went wrong:", err)
 			os.Exit(1)
 		}
 		return
 	}
-	runGUI(st)
+	runGUI(l)
 }

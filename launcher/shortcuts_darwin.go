@@ -1,41 +1,15 @@
 package main
 
 import (
-	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 )
 
-func desktopDir() string {
-	if v := os.Getenv("ML_DESKTOP"); v != "" {
-		return v
-	}
-	h, _ := os.UserHomeDir()
-	return filepath.Join(h, "Desktop")
-}
+const desktopIconName = "FleshCraft.app"
 
-func copySelf(lay layout) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	if exe == lay.Starter {
-		return nil
-	}
-	b, err := os.ReadFile(exe)
-	if err != nil {
-		return err
-	}
-	if cur, err := os.ReadFile(lay.Starter); err == nil && bytes.Equal(cur, b) {
-		return nil
-	}
-	if err := os.WriteFile(lay.Starter+".new", b, 0o755); err != nil {
-		return err
-	}
-	return os.Rename(lay.Starter+".new", lay.Starter)
-}
+func systemDesktop() string { return homeDir("Desktop") }
 
 func writeStarterApp(app string, lay layout) error {
 	os.RemoveAll(app)
@@ -54,29 +28,13 @@ func writeStarterApp(app string, lay layout) error {
 	return nil
 }
 
-func makeShortcuts(st *state, lay layout) error {
+func makeShortcuts(_ *launcher, lay layout) error {
 	if err := copySelf(lay); err != nil {
 		return err
 	}
-	h, _ := os.UserHomeDir()
-	old := filepath.Join(h, "Applications", "MagicLives.app")
-	if b, err := os.ReadFile(filepath.Join(old, "Contents", "MacOS", "MagicLives")); err == nil && strings.Contains(string(b), "made by MagicLives Setup") {
+	old := homeDir("Applications", "MagicLives.app")
+	if strings.Contains(readText(filepath.Join(old, "Contents", "MacOS", "MagicLives")), "made by MagicLives Setup") {
 		os.RemoveAll(old)
 	}
-	return writeStarterApp(filepath.Join(desktopDir(), "FleshCraft.app"), lay)
+	return writeStarterApp(filepath.Join(desktopDir(), desktopIconName), lay)
 }
-
-// fixStarterIcon rewrites a Desktop FleshCraft.app made by an older setup whose fallback still joined the server.
-func fixStarterIcon(st *state, lay layout) {
-	app := filepath.Join(desktopDir(), "FleshCraft.app")
-	p := filepath.Join(app, "Contents", "MacOS", "FleshCraft")
-	b, err := os.ReadFile(p)
-	if err != nil || !strings.Contains(string(b), "made by FleshCraft Setup") || !strings.Contains(string(b), "--server") {
-		return
-	}
-	if os.WriteFile(p, []byte(starterScript(lay)), 0o755) == nil {
-		st.say("   Updated the FleshCraft icon on your Desktop.")
-	}
-}
-
-func lnkTarget(string) string { return "" }

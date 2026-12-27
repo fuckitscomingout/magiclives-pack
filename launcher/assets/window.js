@@ -1,29 +1,29 @@
+// The launcher's window on macOS, run by osascript. It shows one page, from this computer, and nothing else.
 ObjC.import('Cocoa'); ObjC.import('WebKit');
 function run(argv) {
-  var url = argv[0], title = argv[1], w = parseInt(argv[2]), h = parseInt(argv[3]), icon = argv[4];
-  var app = $.NSApplication.sharedApplication;
+  const [url, title, wide, high, icon] = argv; let w = parseInt(wide), h = parseInt(high);
+  const app = $.NSApplication.sharedApplication, no = $.NSNumber.numberWithBool(false), yes = $.NSNumber.numberWithBool(true);
   app.setActivationPolicy(0);
-  try { var img = $.NSImage.alloc.initWithContentsOfFile(icon); if (img) app.applicationIconImage = img; } catch (e) {}
+  try { const img = $.NSImage.alloc.initWithContentsOfFile(icon); if (img) app.applicationIconImage = img; } catch (e) {}
   ObjC.registerSubclass({ name: 'FCWinDelegate', protocols: ['NSWindowDelegate'],
-    methods: { 'windowWillClose:': { types: ['void', ['id']], implementation: function (n) { $.NSApp.terminate(null); } } } });
-  // fit on small screens (92% of the visible area), resizable, full screen allowed, with a minimum size
-  try { var vf = $.NSScreen.mainScreen.visibleFrame; w = Math.min(w, Math.floor(vf.size.width * 0.92)); h = Math.min(h, Math.floor(vf.size.height * 0.92 - 28)); } catch (e) {}
-  var minW = w < 600 ? 340 : 520, minH = w < 600 ? 240 : 360;
-  var style = 1 | 2 | 4 | 8; // titled, closable, miniaturizable, resizable
-  var win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, w, h), style, 2, false);
-  win.contentMinSize = $.NSMakeSize(Math.min(minW, w), Math.min(minH, h));
-  win.collectionBehavior = 128; // NSWindowCollectionBehaviorFullScreenPrimary: green button = full screen
+    methods: { 'windowWillClose:': { types: ['void', ['id']], implementation() { $.NSApp.terminate(null); } } } });
+  try { const f = $.NSScreen.mainScreen.visibleFrame; w = Math.min(w, Math.floor(f.size.width * 0.94)); h = Math.min(h, Math.floor(f.size.height * 0.94 - 28)); } catch (e) {}
+  const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, w, h), 1 | 2 | 4 | 8, 2, false); // titled, closable, miniaturizable, resizable
+  win.contentMinSize = $.NSMakeSize(Math.min(760, w), Math.min(520, h));
+  win.collectionBehavior = 128; // the green button means full screen
   win.title = title;
   try { win.appearance = $.NSAppearance.appearanceNamed('NSAppearanceNameDarkAqua'); } catch (e) {}
-  win.backgroundColor = $.NSColor.colorWithSRGBRedGreenBlueAlpha(0.04, 0.016, 0.024, 1);
-  var del = $.FCWinDelegate.alloc.init; win.delegate = del;
-  var wv = $.WKWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0, 0, w, h), $.WKWebViewConfiguration.alloc.init);
-  try { wv.setValueForKey($.NSNumber.numberWithBool(false), 'drawsBackground'); } catch (e) {}
-  wv.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url)));
-  wv.autoresizingMask = 18; // width + height follow the window
-  win.contentView = wv;
-  win.center;
-  win.makeKeyAndOrderFront(null);
+  win.backgroundColor = $.NSColor.colorWithSRGBRedGreenBlueAlpha(7 / 255, 2 / 255, 4 / 255, 1);
+  win.titlebarAppearsTransparent = true; // the title bar takes the page's own dark colour
+  const del = $.FCWinDelegate.alloc.init; win.delegate = del;
+  const cfg = $.WKWebViewConfiguration.alloc.init;
+  try { cfg.websiteDataStore = $.WKWebsiteDataStore.nonPersistentDataStore; } catch (e) {}
+  try { cfg.preferences.setValueForKey(no, 'fraudulentWebsiteWarningEnabled'); } catch (e) {} // that check would ask a list on the internet
+  const view = $.WKWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0, 0, w, h), cfg);
+  try { view.setValueForKey(no, 'drawsBackground'); } catch (e) {} // no white flash before the first picture
+  view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url)));
+  view.autoresizingMask = 18; // width and height follow the window
+  win.contentView = view; win.center; win.makeKeyAndOrderFront(null); win.makeFirstResponder(view);
   app.activateIgnoringOtherApps(true);
   app.run;
 }
