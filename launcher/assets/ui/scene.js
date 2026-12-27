@@ -8,7 +8,8 @@
 //
 // It draws in layers, each with its own small shader that only touches its own area: first how high the flesh stands
 // at every cell (kept in a texture, refreshed less often because it changes slowly), then the flesh lit from that
-// height, then the eye, then the letters. The throat replaces flesh and eye while the game is loading.
+// height, then the eye, then the letters. The throat replaces flesh and eye while the game is loading. A click bends
+// where each layer looks, so its ring costs next to nothing.
 
 import { program, texture, target } from './glsl.js';
 
@@ -85,13 +86,10 @@ vec4 down(vec2 c){
 `;
 
 const RELIEF_EYE = SHAPE + `
-void main(){
-  float ring; vec2 p = (shocked(vec2(gl_FragCoord.x, uGrid.y - gl_FragCoord.y), ring) - uEye) / eyeR();
-  outColor = packH(strands(p, uTime));
-}`;
+void main(){ outColor = packH(strands((vec2(gl_FragCoord.x, uGrid.y - gl_FragCoord.y) - uEye) / eyeR(), uTime)); }`;
 const RELIEF_THROAT = SHAPE + `
 void main(){
-  float ring; vec4 d = down(shocked(vec2(gl_FragCoord.x, uGrid.y - gl_FragCoord.y), ring));
+  vec4 d = down(vec2(gl_FragCoord.x, uGrid.y - gl_FragCoord.y));
   outColor = packH(throatWall(d.x, d.y));
 }`;
 
@@ -110,7 +108,12 @@ uniform float uWordInk;   // how much of the wordmark has condensed, 0..1
 uniform float uWordBlood; // blood level inside FLESH, 0..1
 const vec3 KEY = vec3(-0.4224, -0.6571, 0.6242), HALFWAY = vec3(-0.2344, -0.3646, 0.9012);
 
-float relief(ivec2 o){ return unpackH(texelFetch(uRelief, clamp(ivec2(gl_FragCoord.xy) + o, ivec2(0), ivec2(uGrid) - 1), 0)); }
+// How high the flesh stands at place c, and how it slopes there: x and y are the slope, z is the height.
+vec3 relief(vec2 c){
+  ivec2 at = ivec2(floor(vec2(c.x, uGrid.y - c.y))), top = ivec2(uGrid) - 1;
+  float h = unpackH(texelFetch(uRelief, clamp(at, ivec2(0), top), 0));
+  return vec3(h - unpackH(texelFetch(uRelief, clamp(at + ivec2(1, 0), ivec2(0), top), 0)), h - unpackH(texelFetch(uRelief, clamp(at - ivec2(0, 1), ivec2(0), top), 0)), h);
+}
 float rim(vec2 c){ return min(min(c.x, uGrid.x - c.x), min(c.y, uGrid.y - c.y)) / uGrid.y; }
 
 // The last step for every layer: darken the text side, add the click ring and the letters' shadow, pick the colour.
@@ -174,7 +177,7 @@ void main(){
   vec2 cell = vec2(gl_FragCoord.x, uGrid.y - gl_FragCoord.y);
   float ring; vec2 c = shocked(cell, ring), p = (c - uEye) / eyeR(), l = lids(p), ld = uLight.xy - c;
   float outside = max(max(l.x - p.y, p.y - l.y), 0.0), lum = 0.0;
-  float h0 = relief(ivec2(0)); vec2 slope = vec2(h0 - relief(ivec2(1, 0)), h0 - relief(ivec2(0, -1)));
+  vec3 r0 = relief(c); float h0 = r0.z; vec2 slope = r0.xy;
   vec3 n = normalize(vec3(slope * 13.0, 1.0));
   float diff = clamp(dot(n, KEY), 0.0, 1.0);
   float spec = pow(clamp(dot(n, HALFWAY), 0.0, 1.0), 38.0);
@@ -194,7 +197,7 @@ const THROAT = PAINT + `
 void main(){
   vec2 cell = vec2(gl_FragCoord.x, uGrid.y - gl_FragCoord.y);
   float ring, mat = 0.0, lum; vec2 c = shocked(cell, ring), ld = uLight.xy - c;
-  float h0 = relief(ivec2(0)); vec2 slope = vec2(h0 - relief(ivec2(1, 0)), h0 - relief(ivec2(0, -1)));
+  vec3 r0 = relief(c); float h0 = r0.z; vec2 slope = r0.xy;
   vec4 d = down(c); float z = d.y, r = d.z; vec2 cs = vec2(cos(d.w), sin(d.w));
   vec3 n = normalize(vec3(slope * mix(5.0, 13.0, smoothstep(0.05, 0.9, r)), 1.0));
   float squeeze = 0.5 + 0.5 * sin(z * 1.3 - uTime * 1.7);
@@ -291,9 +294,11 @@ export class Scene {
     this.v.wordW = img.width; this.v.wordH = img.height;
   }
   resize(w, h) {
-    this.w = this.canvas.width = w; this.h = this.canvas.height = h; this.count = 0;
+    this.w = this.canvas.width = w; this.h = this.canvas.height = h; this.count = 0; this.seen = [0, 0, w, h];
     this.gl.viewport(0, 0, w, h); this.relief.size(w, h);
   }
+  // see says which part of the window is not hidden behind the transition: x, y, width and height, or nothing for all of it.
+  see(box) { this.seen = box || [0, 0, this.w, this.h]; }
   shock(x, y, strength = 1) { this.shocks.push({ x, y, t: 0, s: strength }); if (this.shocks.length > 4) this.shocks.shift(); }
   // lay sends the rows of the page that changed since the last frame to the graphics card.
   lay() {
@@ -303,7 +308,7 @@ export class Scene {
     else if (p.to > p.from) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, p.from, p.w, p.to - p.from, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(p.px.buffer, p.from * p.w * 4, (p.to - p.from) * p.w * 4));
     p.clean();
   }
-  // layer runs one shader over a rectangle of cells (the whole picture when none is given).
+  // layer runs one shader over a rectangle of cells, or what can be seen of it. Without one it fills everything.
   layer(name, time, box) {
     const { gl, v } = this, u = this.pass(name), s = new Float32Array(16);
     this.shocks.forEach((k, i) => s.set([k.x, k.y, k.t, k.s], i * 4));
@@ -315,22 +320,24 @@ export class Scene {
     gl.uniform4f(u.uWordRect, v.wordX, v.wordY, v.wordW, v.wordH); gl.uniform1f(u.uWordInk, v.wordInk); gl.uniform1f(u.uWordBlood, v.wordBlood);
     gl.uniform1i(u.uWord, 0); gl.uniform1i(u.uRelief, 1); gl.uniform1i(u.uPage, 2);
     if (box) {
-      const [x, y, w, h] = box.map(Math.round);
-      gl.enable(gl.SCISSOR_TEST); gl.scissor(x, this.h - y - h, Math.max(w, 0), Math.max(h, 0));
+      const [x, y, w, h] = box, [a, b, c, d] = this.seen, l = Math.round(Math.max(x, a)), t = Math.round(Math.max(y, b));
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(l, this.h - Math.round(Math.min(y + h, b + d)), Math.max(Math.round(Math.min(x + w, a + c)) - l, 0), Math.max(Math.round(Math.min(y + h, b + d)) - t, 0));
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   }
   draw(time, dt) {
     const { gl, v } = this, throat = v.throat > 0.5, R = v.eyeR * 1.03, push = this.shocks.length ? 10 : 0;
     this.shocks = this.shocks.filter((k) => (k.t += dt) < 2.2);
-    const still = !throat && !push && v.eyeX === this.lastX && v.eyeY === this.lastY && v.eyeR === this.lastR && !this.wasThroat;
+    if (this.seen[3] <= 0) return; // the lids are shut
+    const still = !throat && v.eyeX === this.lastX && v.eyeY === this.lastY && v.eyeR === this.lastR && !this.wasThroat;
     if (!still || this.count++ % this.every === 0) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.relief.fb); this.layer(throat ? 'reliefThroat' : 'reliefEye', time); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     this.lastX = v.eyeX; this.lastY = v.eyeY; this.lastR = v.eyeR; this.wasThroat = throat;
-    if (throat) this.layer('throat', time);
+    const all = [0, 0, this.w, this.h];
+    if (throat) this.layer('throat', time, all);
     else {
-      this.layer('flesh', time);
+      this.layer('flesh', time, all);
       if (v.open > 0.01) this.layer('eye', time, [v.eyeX - R - push, v.eyeY - R * 0.60 - push, 2 * (R + push), R * 1.08 + 2 * push]);
     }
     if (v.wordInk > 0) this.layer('letters', time, [v.wordX - push, v.wordY - push, v.wordW + 2 * push, v.wordH + 62]);

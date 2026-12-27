@@ -11,6 +11,7 @@ export class Plain {
     this.word = { w: im.width, h: im.height, d: g.getImageData(0, 0, im.width, im.height).data };
   }
   shock() {}
+  see() {}
   resize(w, h) {
     this.w = this.canvas.width = w; this.h = this.canvas.height = h; this.img = this.ctx.createImageData(w, h); this.px = new Int32Array(this.img.data.buffer); this.back = new Int32Array(w * h);
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {

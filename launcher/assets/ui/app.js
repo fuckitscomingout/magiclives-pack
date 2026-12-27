@@ -88,7 +88,9 @@ function take(s) {
     part('#working-vein').want = bloodWant = (j.percent || 0) / 100; feel.progress = bloodWant;
   } else if (s.phase === 'launching' || s.phase === 'playing') {
     text('#launching-status', j.status || 'Waking it up'); text('#launching-detail', j.detail || '');
-    feel.progress = (j.percent || 0) / 100; part('#launching-vein').want = bloodWant = feel.progress; $('#launching-stop').hidden = s.phase === 'playing' || !s.canStop;
+    if (feel.step !== j.percent) { feel.step = j.percent; feel.since = clock; } // between two real steps it creeps on a little, so a long step does not look stuck
+    feel.progress = Math.min(1, (j.percent || 0) / 100 + (j.percent < 100 ? 0.07 * (1 - Math.exp((feel.since - clock) / 6)) : 0));
+    part('#launching-vein').want = bloodWant = feel.progress; $('#launching-stop').hidden = s.phase === 'playing' || !s.canStop;
   } else bloodWant = 0;
   text('#error-text', s.error || ''); text('#error-t', s.errorTitle || 'It would not start');
   follow(first);
@@ -126,8 +128,8 @@ async function show(name, how = 'blink') {
   gone.forEach((p) => p.appear(0));
   if (from === 'launching' && how === 'blink') how = 'swallow';
   if (veil && how !== 'wake') {
-    if (how === 'swallow') { feel.dive = 1; await play(560, (k) => veil.show('swallow', k * k * (0.4 + 0.6 * k), clock, scene.v.eyeX + scene.v.gx * scene.v.eyeR * 0.45, scene.v.eyeY + scene.v.gy * scene.v.eyeR * 0.3)); }
-    else await play(210, (k) => veil.show('blink', k * k * (3 - 2 * k), clock));
+    if (how === 'swallow') { feel.dive = 1; await play(560, (k) => cover('swallow', k * k * (0.4 + 0.6 * k), scene.v.eyeX + scene.v.gx * scene.v.eyeR * 0.45, scene.v.eyeY + scene.v.gy * scene.v.eyeR * 0.3)); }
+    else await play(210, (k) => cover('blink', k * k * (3 - 2 * k)));
   } else await wait(how === 'wake' ? 0 : 180);
   $('.screen.on')?.classList.remove('on');
   page.clear(); screen = name; $('#' + name).classList.add('on', 'live'); feel.dive = 0; settle(how === 'wake'); hint('');
@@ -135,9 +137,9 @@ async function show(name, how = 'blink') {
   here.forEach((p, i) => setTimeout(() => { if (screen === name) p.appear(1); }, (how === 'wake' ? 420 : how === 'swallow' ? 420 : 150) + i * (here.length > 7 ? 30 : 55)));
   $(main[name])?.focus({ preventScroll: true });
   if (veil && how !== 'wake') {
-    if (how === 'swallow') await play(760, (k) => veil.show('uncover', 1 - (1 - k) ** 2.2, clock, scene.v.eyeX, scene.v.eyeY));
-    else { await wait(40); await play(300, (k) => veil.show('blink', (1 - k) ** 2 * (1 + 2 * k), clock)); }
-    veil.hide();
+    if (how === 'swallow') await play(760, (k) => cover('uncover', 1 - (1 - k) ** 2.2, scene.v.eyeX, scene.v.eyeY));
+    else { await wait(40); await play(300, (k) => cover('blink', (1 - k) ** 2 * (1 + 2 * k))); }
+    veil.hide(); scene.see();
   }
   turning = false;
   if (next) { const n = next; next = null; show(...n); }
@@ -145,9 +147,10 @@ async function show(name, how = 'blink') {
 async function finish() {
   if (leaving) return; leaving = true;
   feel.flood = 1; parts.get(screen)?.forEach((p) => p.appear(0)); await wait(900);
-  if (veil) await play(420, (k) => veil.show('dissolve', k, clock));
+  if (veil) await play(420, (k) => cover('dissolve', k));
   send('quit');
 }
+const cover = (kind, k, x, y) => scene.see(veil.show(kind, k, clock, x, y));
 // play runs one animation: step gets a number that goes from 0 to 1.
 function play(ms, step) {
   if (calmMotion.matches) ms = Math.min(ms, 120);
@@ -199,19 +202,19 @@ function live(dt) {
 }
 
 // ---- drawing --------------------------------------------------------------------------------------------------------
-let before = performance.now(), owed = 0, odd = false, half = false, seen = -30, spent = 0;
+let before = performance.now(), drawn = 0, half = false, seen = -30, spent = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const real = (now - before) / 1000; before = now;
   if (document.hidden) return;
-  tune(real); owed += Math.min(real, 0.05); odd = !odd;
-  if (half && odd) return;
-  const dt = Math.min(owed, 0.1); owed = 0; clock += dt;
-  if (screen) { for (const p of parts.get(screen)) p.draw(clock, dt, feel.beat); live(dt); scene.draw(clock, dt); }
+  tune(real);
+  if (half && now - drawn < 28) return;
+  const dt = Math.min((now - drawn) / 1000, 0.05); drawn = now; clock += dt;
   if (running) { const r = running; r.t += dt * 1000; const k = Math.min(1, r.t / r.ms); r.step(k); if (k >= 1) { running = null; r.done(); } }
+  if (screen) { for (const p of parts.get(screen)) p.draw(clock, dt, feel.beat); live(dt); scene.draw(clock, dt); }
 }
 // tune keeps weak computers smooth. If thirty frames in a row were slow on average, the flesh's relief is refreshed less
-// often; if that was not enough, everything is drawn on every second frame, which is a steady 30 pictures a second.
+// often; if that was not enough, it settles for a steady 30 pictures a second.
 function tune(real) {
   if (real > 0.25 || half) return;
   if (++seen > 0) spent += real;
