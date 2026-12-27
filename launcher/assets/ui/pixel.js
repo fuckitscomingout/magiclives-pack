@@ -84,12 +84,13 @@ class Surface {
     this.host.style.width = `calc(var(--c) * ${w})`; this.host.style.height = `calc(var(--c) * ${h})`;
   }
   // place finds the part's position on the window's grid, so its dots line up with the scene's. A hidden part has none.
+  // It says whether the part has moved.
   place() {
-    const r = this.host.getBoundingClientRect(); if (this.host.hidden) { this.ox = undefined; return; }
-    this.ox = Math.round(r.left / grid.c); this.oy = Math.round(r.top / grid.c);
+    let x, y; if (!this.host.hidden) { const r = this.host.getBoundingClientRect(); x = Math.round(r.left / grid.c); y = Math.round(r.top / grid.c); }
+    if (x === this.ox && y === this.oy) return false;
+    this.wipe(); this.ox = x; this.oy = y; return true;
   }
-  // reveal shows or hides the part for good, not as part of a screen change.
-  reveal(on) { if (this.host.hidden === !on) return; this.wipe(); this.host.hidden = !on; this.place(); this.idle = 0; this.dirty = true; }
+  forget() { this.ox = this.oy = undefined; }
   each(fn) {
     if (this.ox === undefined || !this.px) return;
     const { ox, oy, w, h } = this, n = Math.min(w, page.w - ox);

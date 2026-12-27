@@ -41,6 +41,10 @@ const (
 func (l *launcher) play() error {
 	l.openLog("play-log.txt")
 	lay := l.lay
+	l.mu.Lock()
+	stop := l.stop
+	l.mu.Unlock()
+	defer func() { l.mu.Lock(); l.stop = nil; l.mu.Unlock() }()
 	l.progress(3, "Waking it up", "Everything it needs is on this computer")
 	if _, game := running(lay); game {
 		return &problem{"It is already open", "FleshCraft is running. Look for its window, or close it and try again."}
@@ -67,12 +71,11 @@ func (l *launcher) play() error {
 	about := fmt.Sprintf("Minecraft %s, Forge %s, %.3g GB of memory", vers["net.minecraft"], vers["net.minecraftforge"], float64(mem)/1024)
 	l.say(fmt.Sprintf("Starting FleshCraft offline as %s: %s", name, about))
 
-	stop := make(chan struct{})
-	l.mu.Lock()
-	l.stop = stop
-	l.mu.Unlock()
-	defer func() { l.mu.Lock(); l.stop = nil; l.mu.Unlock() }()
-
+	select {
+	case <-stop:
+		return errStopped
+	default:
+	}
 	os.Remove(prismLog(lay))
 	earlier := firstLine(gameLog(lay))
 	if err := startPrism(lay, "-d", offlineDir(lay), "--launch", instanceName, "--offline", name); err != nil {

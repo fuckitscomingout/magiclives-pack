@@ -77,7 +77,7 @@ function take(s) {
   const kit = s.kit;
   text('#setup-lead', kit ? 'It is already on this computer.' : 'The game files are missing.');
   text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}. Nothing is downloaded.` : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
-  part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); part('#setup-choose').reveal(!!kit);
+  part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit;
   text('#signin-text', s.needs === 'game'
     ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. This button opens Prism. Sign in there with your Microsoft account and press Launch once, so Prism can fetch Minecraft. After that, FleshCraft plays without the internet.'
     : 'FleshCraft plays offline, but Minecraft needs to see once that you own it. This button opens Prism. Add your Microsoft account there, and this screen moves on by itself.');
@@ -90,10 +90,10 @@ function take(s) {
     text('#launching-status', j.status || 'Waking it up'); text('#launching-detail', j.detail || '');
     if (feel.step !== j.percent) { feel.step = j.percent; feel.since = clock; } // between two real steps it creeps on a little, so a long step does not look stuck
     feel.progress = Math.min(1, (j.percent || 0) / 100 + (j.percent < 100 ? 0.07 * (1 - Math.exp((feel.since - clock) / 6)) : 0));
-    part('#launching-vein').want = bloodWant = feel.progress; part('#launching-stop').reveal(s.phase !== 'playing' && s.canStop);
+    part('#launching-vein').want = bloodWant = feel.progress; $('#launching-stop').hidden = s.phase !== 'playing' && !s.canStop;
   } else bloodWant = 0;
   text('#error-text', s.error || ''); text('#error-t', s.errorTitle || 'It would not start');
-  follow(first);
+  place(); follow(first);
 }
 function row(name, value, off = false) { const b = $(`#options [data-do="${name}"]`); b.disabled = off; part(b).setValue(value); }
 function chips() {
@@ -132,8 +132,8 @@ async function show(name, how = 'blink') {
     else await play(210, (k) => cover('blink', k * k * (3 - 2 * k)));
   } else await wait(how === 'wake' ? 0 : 180);
   $('.screen.on')?.classList.remove('on');
-  page.clear(); screen = name; $('#' + name).classList.add('on', 'live'); feel.dive = 0; settle(how === 'wake'); hint('');
-  const here = parts.get(name); place(here);
+  page.clear(); gone.forEach((p) => p.forget?.()); screen = name; $('#' + name).classList.add('on', 'live'); feel.dive = 0; settle(how === 'wake'); hint('');
+  const here = parts.get(name); place();
   here.forEach((p, i) => setTimeout(() => { if (screen === name) p.appear(1); }, (how === 'wake' ? 420 : how === 'swallow' ? 420 : 150) + i * (here.length > 7 ? 30 : 55)));
   $(main[name])?.focus({ preventScroll: true });
   if (veil && how !== 'wake') {
@@ -223,12 +223,18 @@ function tune(real) {
   if (spent / seen > 0.021) { if (scene.every < 4) scene.every = 4; else half = true; }
   seen = 0; spent = 0;
 }
-function place(list) { for (const p of list || []) p.place?.(); }
+// place puts the parts of this screen where the page's layout has them now. A longer text or a button that appears moves
+// its neighbours, so this runs after every update.
+function place() {
+  const here = parts.get(screen) || []; let moved = false;
+  for (const p of here) if (p.place?.()) moved = true;
+  if (moved) for (const p of here) { p.dirty = true; p.idle = 0; }
+}
 function resize() {
   measureGrid();
   page.size(grid.w, grid.h); scene.page = page; scene.pageW = Math.min(grid.w, 200);
   for (const k of [scene, veil]) if (k) { k.canvas.style.width = grid.w * grid.c + 'px'; k.canvas.style.height = grid.h * grid.c + 'px'; k.resize(grid.w, grid.h); }
-  if (screen) { const ink = scene.v.wordInk; settle(); scene.v.wordInk = ink; place(parts.get(screen)); parts.get(screen).forEach((p) => { p.dirty = true; p.idle = 0; p.last = -1; if (p instanceof DotFade) p.v = p.want - 0.001; }); }
+  if (screen) { const ink = scene.v.wordInk; settle(); scene.v.wordInk = ink; place(); parts.get(screen).forEach((p) => { p.dirty = true; p.idle = 0; p.last = -1; if (p instanceof DotFade) p.v = p.want - 0.001; }); }
 }
 
 // ---- input ----------------------------------------------------------------------------------------------------------
@@ -241,7 +247,7 @@ async function act(name) {
 function say(id, v) {
   const el = $(id), p = partOf.get(el); if (el.dataset.now === v) return;
   el.dataset.now = v; clearTimeout(el.later); p.appear(0);
-  el.later = setTimeout(() => { el.textContent = v; if (v) p.appear(1); }, el.textContent ? 180 : 0);
+  el.later = setTimeout(() => { el.textContent = v; place(); if (v) p.appear(1); }, el.textContent ? 180 : 0);
 }
 const hint = (v) => say('#options-hint', v);
 function goBack() { if (screen === 'memory' || screen === 'options') show(back); else if (screen === 'signin' || screen === 'error') act('back'); else if (screen === 'launching' && state?.canStop) act('stop'); }

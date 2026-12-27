@@ -159,6 +159,9 @@ func (l *launcher) start(name, phase string, run func() error) {
 		return
 	}
 	l.phase, l.job, l.trouble, l.lastJob = phase, job{}, problem{}, name
+	if name == "play" {
+		l.stop = make(chan struct{}) // the Stop button works from the first moment
+	}
 	l.mu.Unlock()
 	go func() {
 		err := run()
