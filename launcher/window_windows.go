@@ -110,12 +110,12 @@ func windowProc(hwnd, msg, w, l uintptr) uintptr {
 			win.view.Focus()
 		}
 	case wmDpiChanged: // moved to a screen with another scale: Windows suggests the matching size
-		r := (*rect)(unsafe.Pointer(l))
+		r := *(**rect)(unsafe.Pointer(&l))
 		call(user32, "SetWindowPos", hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 0x14)
 		return 0
 	case wmGetMinMaxInfo:
 		dpi := int32(max(call(user32, "GetDpiForWindow", hwnd), 96))
-		(*minMax)(unsafe.Pointer(l)).MinTrack = point{minW * dpi / 96, minH * dpi / 96}
+		(*(**minMax)(unsafe.Pointer(&l))).MinTrack = point{minW * dpi / 96, minH * dpi / 96}
 		return 0
 	case wmApp:
 		win.mu.Lock()
@@ -182,7 +182,7 @@ func openWindow(u *ui) {
 }
 
 func showWebView(u *ui) bool {
-	os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", quoted(noNetwork)+" "+os.Getenv("ML_BROWSER_FLAGS"))
+	os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", quoted(engineFlags)+" "+os.Getenv("ML_BROWSER_FLAGS"))
 	win.hwnd = makeWindow()
 	if win.hwnd == 0 {
 		return false
@@ -240,7 +240,7 @@ func openInBrowser(u *ui) {
 			continue
 		}
 		cmd := exec.Command(exe, append([]string{"--app=" + u.url, fmt.Sprintf("--window-size=%d,%d", windowW, windowH),
-			"--user-data-dir=" + filepath.Join(u.l.lay.Root, "window", "edge")}, noNetwork...)...)
+			"--user-data-dir=" + filepath.Join(u.l.lay.Root, "window", "edge")}, engineFlags...)...)
 		if cmd.Start() == nil {
 			go u.watch()
 			<-u.quit

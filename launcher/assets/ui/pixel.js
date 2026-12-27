@@ -104,7 +104,7 @@ export class PixelText extends Surface {
     if (text === this.text) return;
     this.text = text; this.real.textContent = text.replace('\n', ' ');
     this.old = quick ? maskOf('', this.type) : this.now; this.now = maskOf(text, this.type); this.k = quick ? 1 : 0;
-    this.size(this.opts.w || Math.max(this.now.w, this.old.w), Math.max(this.now.h, this.old.h)); this.dirty = true;
+    this.size(Math.max(this.now.right - this.now.left, this.old.right - this.old.left), Math.max(this.now.h, this.old.h)); this.dirty = true;
   }
   appear(v) { this.want = v; this.dirty = true; }
   draw(t, dt) {
@@ -112,7 +112,7 @@ export class PixelText extends Surface {
     this.k = Math.min(1, this.k + dt / (this.opts.quick || 0.34)); this.show += clamp(this.want - this.show, -dt / 0.22, dt / 0.42);
     const { w, h, now, old, px } = this, blood = this.opts.blood ? this.opts.blood() : 0, list = this.opts.flesh ? FLESH : BONE, line = TYPE[this.type].line;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      const th = bayer(x + this.ox, y + this.oy), late = 0.35 * (x / w), on = this.k * 1.36 - late > th ? at(now, x, y) : at(old, x, y);
+      const th = bayer(x + this.ox, y + this.oy), late = 0.35 * (x / w), on = this.k * 1.36 - late > th ? at(now, x + now.left, y) : at(old, x + old.left, y);
       if (!on || this.show * 1.36 - late <= th) { px[i] = 0; continue; }
       const v = (y % line) / line, surf = 1 - blood * 1.15 + 0.03 * Math.sin(x * 0.12 + t * 2.1);
       px[i] = blood && (v - surf) * 8 > th ? pick(FLESH, 0.76 - 0.22 * v, th) : pick(list, this.opts.flesh ? 0.86 - 0.24 * v : 1.03 - (this.opts.fade ?? 0.3) * v * v, th);
@@ -215,7 +215,7 @@ export class PixelButton extends Surface {
       if (ink) { px[i] = off ? pick(BONE, 0.24, th) : filled || this.flash > 0.5 ? FLESH[0] : pick(BONE, solid ? 1 : 0.90, th); continue; }
       const edge = row ? y === h - 1 : inside < 1;
       const walk = this.focus && inside < 1 && ((x + y + Math.floor(t * 9)) & 7) < 4;
-      px[i] = walk ? BONE[3] : solid || this.flash > 0.05 ? pick(FLESH, lum, th) : edge ? pick(FLESH, off ? 0.12 : 0.36, th) : 0;
+      px[i] = walk ? BONE[3] : solid || this.flash > 0.05 ? pick(FLESH, lum, th) : edge ? FLESH[off ? 1 : 2] : row || th > 0.88 ? 0 : FLESH[0];
     }
     this.flush();
   }

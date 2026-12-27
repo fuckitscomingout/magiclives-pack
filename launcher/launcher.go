@@ -253,7 +253,7 @@ func (l *launcher) useKit(p string) error {
 	return nil
 }
 
-// checkSignIn is the button "I have done this" on the sign-in screen.
+// checkSignIn is the button "Check again" on the sign-in screen. The launcher also looks by itself every two seconds.
 func (l *launcher) checkSignIn() {
 	l.look()
 	l.mu.Lock()
@@ -264,7 +264,7 @@ func (l *launcher) checkSignIn() {
 	case "game":
 		l.note = "Not yet: some of Minecraft is still missing. In Prism, press Launch once and wait for the game to open."
 	default:
-		l.note = "Not yet: Prism has no account that owns Minecraft. Finish signing in there, then press this again."
+		l.note = "Not yet: Prism has no account that owns Minecraft. Finish signing in there first."
 	}
 }
 

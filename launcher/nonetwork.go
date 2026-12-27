@@ -2,6 +2,13 @@
 
 package main
 
+// engineFlags is how we start the browser engine that draws our window.
+var engineFlags = append(noNetwork, alwaysDraw...)
+
+// alwaysDraw lets the engine draw the eye on the processor when it does not trust the graphics driver. Browsers forbid
+// that for strange web pages; ours is the only page here.
+var alwaysDraw = []string{"--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"}
+
 // noNetwork keeps the browser engine that draws our window (WebView2, Edge or Chrome) to itself. Such an engine looks
 // for updates and reports statistics on its own; here every address except this computer leads nowhere.
 var noNetwork = []string{

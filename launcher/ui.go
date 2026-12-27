@@ -167,7 +167,8 @@ func (u *ui) choose() error {
 	return nil
 }
 
-// watch closes the program when a window we cannot see (a browser's) has been closed: its page stops asking.
+// watch closes the program when a window we cannot see (a browser's) has been closed: its page stops asking. A page in
+// a minimised window still asks once a minute.
 func (u *ui) watch() {
 	for {
 		select {
@@ -175,7 +176,7 @@ func (u *ui) watch() {
 			return
 		case <-time.After(2 * time.Second):
 		}
-		if t := u.asked.Load(); t > 0 && time.Since(time.UnixMilli(t)) > 20*time.Second && !u.l.busy() {
+		if t := u.asked.Load(); t > 0 && time.Since(time.UnixMilli(t)) > 90*time.Second && !u.l.busy() {
 			u.close()
 			return
 		}

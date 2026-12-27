@@ -79,8 +79,9 @@ function take(s) {
   text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}. Nothing is downloaded.` : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
   part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit;
   text('#signin-text', s.needs === 'game'
-    ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. Prism opens now. Sign in there with your Microsoft account and press Launch once, so it can fetch Minecraft. After that, FleshCraft plays without the internet.'
-    : 'FleshCraft plays offline, but Minecraft still wants to know that you own it. Prism opens now. Sign in there once with your Microsoft account, then come back here.');
+    ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. This button opens Prism. Sign in there with your Microsoft account and press Launch once, so Prism can fetch Minecraft. After that, FleshCraft plays without the internet.'
+    : 'FleshCraft plays offline, but Minecraft needs to see once that you own it. This button opens Prism. Add your Microsoft account there, and this screen moves on by itself.');
+  say('#signin-note', s.note || '');
   const j = s.job || {};
   if (s.phase === 'working') {
     text('#working-big', `${Math.floor(j.percent || 0)}%`); text('#working-status', j.status || ''); text('#working-detail', j.detail || '');
@@ -98,7 +99,7 @@ function chips() {
   for (const mb of [0, 3072, 4096, 6144, 8192]) {
     const b = box.appendChild(document.createElement('button')); b.dataset.mb = mb; b.dataset.label = mb ? `${GB(mb)}` : 'Automatic'; b.disabled = mb > state.ram.total - 2048;
     b.setAttribute('aria-label', mb ? `${GB(mb)} gigabytes` : 'Automatic');
-    const p = new PixelButton(b, { kind: 'box', w: mb ? 24 : 71, h: 24, onPress: ring }); partOf.set(b, p); parts.get('memory').splice(-1, 0, p);
+    const p = new PixelButton(b, { kind: 'box', w: mb ? 23 : 71, h: 24, onPress: ring }); partOf.set(b, p); parts.get('memory').splice(-1, 0, p);
     b.addEventListener('click', async () => { const r = await send('memory', mb); if (r.state) take(r.state); });
   }
 }
@@ -232,7 +233,13 @@ async function act(name) {
   if (name === 'copy') { const r = await send('copy'); if (!r.error) { copied = performance.now() + 2500; const b = part('#error-copy'); b.set('Copied'); setTimeout(() => b.set('Copy details'), 2500); } return; }
   const r = await send(name); if (r.state) take(r.state);
 }
-function hint(v) { const el = $('#options-hint'), p = partOf.get(el); if (el.dataset.now === v) return; el.dataset.now = v; clearTimeout(hint.t); p.appear(0); if (v) hint.t = setTimeout(() => { el.textContent = v; p.appear(1); }, el.textContent ? 150 : 0); }
+// say changes a line of text: the old words dissolve, then the new ones appear.
+function say(id, v) {
+  const el = $(id), p = partOf.get(el); if (el.dataset.now === v) return;
+  el.dataset.now = v; clearTimeout(el.later); p.appear(0);
+  el.later = setTimeout(() => { el.textContent = v; if (v) p.appear(1); }, el.textContent ? 180 : 0);
+}
+const hint = (v) => say('#options-hint', v);
 function goBack() { if (screen === 'memory' || screen === 'options') show(back); else if (screen === 'signin' || screen === 'error') act('back'); else if (screen === 'launching' && state?.canStop) act('stop'); }
 addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled || !b.closest('.live')) return;
