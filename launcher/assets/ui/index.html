@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>FleshCraft</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<main id="app">
+  <section class="screen" id="home" aria-label="FleshCraft">
+    <div class="top under-word">
+      <h1 class="vh">FleshCraft</h1>
+      <p class="tagline" data-fade>Everything here is alive,<br>and most of it is hungry.</p>
+    </div>
+    <div class="bottom">
+      <button data-px="slab" data-do="play" id="play">PLAY</button>
+      <div class="pair">
+        <button data-px="box" data-go="memory" id="home-memory">Memory</button>
+        <button data-px="box" data-go="options">Options</button>
+      </div>
+      <p class="foot" data-fade><span>Plays offline. Makes no connections.</span><span class="version"></span></p>
+    </div>
+  </section>
+
+  <section class="screen" id="setup" aria-label="Install FleshCraft">
+    <div class="top under-word">
+      <h1 class="vh">Install FleshCraft</h1>
+      <p class="tagline" data-fade id="setup-lead"></p>
+      <p class="body" data-fade id="setup-text"></p>
+    </div>
+    <div class="bottom">
+      <button data-px="slab" id="setup-go">INSTALL</button>
+      <div class="pair">
+        <button data-px="box" data-go="memory" id="setup-memory">Memory</button>
+        <button data-px="box" data-do="choose" id="setup-choose">Other files</button>
+      </div>
+      <p class="foot" data-fade><span>Installs offline. Makes no connections.</span><span class="version"></span></p>
+    </div>
+  </section>
+
+  <section class="screen" id="memory" aria-labelledby="memory-t">
+    <div class="top">
+      <h1 data-px="title" id="memory-t">Memory for the game</h1>
+      <div data-px="huge" id="memory-big" class="big" aria-live="polite"></div>
+      <p class="body" data-fade id="memory-text"></p>
+    </div>
+    <div class="bottom">
+      <div class="chips" id="memory-chips" role="group" aria-label="Memory"></div>
+      <button data-px="box" data-back>&#8592; Back</button>
+    </div>
+  </section>
+
+  <section class="screen" id="options" aria-labelledby="options-t">
+    <div class="top">
+      <h1 data-px="title" id="options-t">Options</h1>
+      <div class="rows">
+        <button data-px="row" data-do="auto" data-hint="Skips this window and starts the game as soon as the launcher opens. Press Escape while it loads to come back.">Start right away</button>
+        <button data-px="row" data-do="choose" data-hint="Repairs or updates FleshCraft from a FleshCraft-Files folder or zip on this computer. Your worlds and settings stay.">Game files</button>
+        <button data-px="row" data-do="folder" data-hint="Opens the folder with your worlds, screenshots and mods.">Game folder</button>
+        <button data-px="row" data-do="icon" data-hint="Puts a FleshCraft icon on the Desktop that opens this launcher.">Desktop icon</button>
+        <button data-px="row" data-do="signin" data-hint="Opens Prism, the program that holds your Minecraft account. Prism uses the internet to sign in. This launcher does not.">Account</button>
+        <button data-px="row" data-do="copy" data-hint="Copies what the launcher did, so you can paste it to Idir if something goes wrong.">Details</button>
+      </div>
+    </div>
+    <div class="bottom">
+      <p class="body hint" data-fade id="options-hint" aria-live="polite"></p>
+      <button data-px="box" data-back>&#8592; Back</button>
+    </div>
+  </section>
+
+  <section class="screen" id="working" aria-labelledby="working-t">
+    <div class="top">
+      <h1 data-px="title" id="working-t">Growing it here</h1>
+      <div data-px="huge" id="working-big" class="big"></div>
+      <p class="body" id="working-status" data-fade aria-live="polite"></p>
+      <p class="small" id="working-detail" data-fade></p>
+    </div>
+    <div class="bottom">
+      <div data-vein="179" id="working-vein"></div>
+      <p class="foot" data-fade><span>Copying from this computer. Nothing is downloaded.</span></p>
+    </div>
+  </section>
+
+  <section class="screen" id="launching" aria-label="Starting the game">
+    <div class="top under-word"><h1 class="vh">Starting the game</h1></div>
+    <div class="bottom">
+      <h2 data-px="title" id="launching-status" aria-live="polite"></h2>
+      <p class="body" id="launching-detail" data-fade></p>
+      <div data-vein="179" id="launching-vein"></div>
+      <div class="pair"><button data-px="box" data-do="stop" id="launching-stop">Stop</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="signin" aria-labelledby="signin-t">
+    <div class="top">
+      <h1 data-px="title" id="signin-t">One thing first</h1>
+      <p class="body" data-fade id="signin-text"></p>
+    </div>
+    <div class="bottom">
+      <button data-px="slab" data-do="signin" id="signin-go">SIGN IN</button>
+      <div class="pair">
+        <button data-px="box" data-do="check">I have done this</button>
+        <button data-px="box" data-back>&#8592; Back</button>
+      </div>
+      <p class="foot" data-fade><span>Prism uses the internet for this. This launcher does not.</span></p>
+    </div>
+  </section>
+
+  <section class="screen" id="error" aria-labelledby="error-t">
+    <div class="top">
+      <h1 data-px="title" id="error-t">It would not start</h1>
+      <p class="body" data-fade id="error-text" role="alert"></p>
+      <p class="small" data-fade>Your worlds and settings were not changed.</p>
+    </div>
+    <div class="bottom">
+      <button data-px="slab" data-do="retry" id="error-go">TRY AGAIN</button>
+      <div class="pair">
+        <button data-px="box" data-do="copy" id="error-copy">Copy details</button>
+        <button data-px="box" data-back>&#8592; Back</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<canvas id="veil" aria-hidden="true" hidden></canvas>
+</body>
+</html>

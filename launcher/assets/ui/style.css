@@ -1,0 +1,44 @@
+/* --c is one cell of the dither grid (about 3 px). Every size below is a whole number of cells, so type, buttons and
+   artwork always sit on the same grid. --cols and --rows are the window's size in cells. All three come from pixel.js. */
+@font-face { font-family: "Redaction 20"; src: url(fonts/redaction-20-bold.woff2); font-weight: 700; }
+@font-face { font-family: "Redaction 35"; src: url(fonts/redaction-35-bold.woff2); font-weight: 700; }
+@font-face { font-family: "Redaction 50"; src: url(fonts/redaction-50-italic.woff2); font-style: italic; }
+@font-face { font-family: "Redaction"; src: url(fonts/redaction-regular.woff2); }
+@font-face { font-family: "Redaction"; src: url(fonts/redaction-italic.woff2); font-style: italic; }
+@font-face { font-family: "Departure Mono"; src: url(fonts/departure-mono.woff2); }
+
+:root { --c: 3px; --cols: 393; --rows: 246; --bone: #eddcc6; --tan: #c5927a; --dim: #8f6256; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #070204; }
+body { color: var(--bone); font: calc(var(--c) * 6)/calc(var(--c) * 8) Redaction, Georgia, serif; font-size: max(15px, calc(var(--c) * 6)); cursor: default; user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased; }
+canvas { display: block; image-rendering: pixelated; }
+#scene, #veil { position: fixed; left: 0; top: 0; }
+#veil { z-index: 9; pointer-events: none; }
+[hidden] { display: none !important; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+#app { position: fixed; left: 0; top: 0; width: calc(var(--c) * var(--cols)); height: calc(var(--c) * var(--rows)); }
+.screen { position: absolute; inset: 0; padding: calc(var(--c) * 16) calc(var(--c) * 14) calc(var(--c) * 9); display: none; flex-direction: column; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.screen.on { display: flex; }
+.screen.live button { pointer-events: auto; }
+.top, .bottom { width: calc(var(--c) * 179); position: relative; }
+.under-word { padding-top: calc(var(--c) * 105); }
+
+.tagline { font-style: italic; font-size: calc(var(--c) * 8); line-height: calc(var(--c) * 10); width: calc(var(--c) * 150); }
+.body { width: calc(var(--c) * 162); color: #e3cdb8; }
+.small { font-size: max(14px, calc(var(--c) * 5)); line-height: calc(var(--c) * 7); color: var(--tan); width: calc(var(--c) * 162); }
+.tagline + .body { margin-top: calc(var(--c) * 4); }
+.foot { display: flex; justify-content: space-between; margin-top: calc(var(--c) * 9); font-size: max(13px, calc(var(--c) * 5)); line-height: calc(var(--c) * 6); color: var(--tan); white-space: nowrap; }
+.big { margin: calc(var(--c) * 8) 0 calc(var(--c) * 6); }
+.pair, .chips { display: flex; gap: calc(var(--c) * 5); margin-top: calc(var(--c) * 7); }
+.chips { gap: calc(var(--c) * 4); margin: 0 0 calc(var(--c) * 14); }
+.rows { margin-top: calc(var(--c) * 7); }
+.hint { min-height: calc(var(--c) * 24); margin-bottom: calc(var(--c) * 8); display: flex; align-items: flex-end; }
+#launching h2 { margin-bottom: calc(var(--c) * 2); }
+#launching-detail { min-height: calc(var(--c) * 8); margin-bottom: calc(var(--c) * 7); }
+
+button { appearance: none; background: none; border: 0; color: inherit; font: inherit; display: block; position: relative; outline: none; }
+button:not(:disabled) { cursor: pointer; }
+.rows button + button { margin-top: 0; }
+
+@media (forced-colors: active) { button { border: 1px solid; } }

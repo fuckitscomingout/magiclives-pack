@@ -1,0 +1,275 @@
+// The launcher's page. It asks the launcher program (on this computer) what is going on a few times a second, shows
+// the matching screen, and sends button presses back. It never talks to anything else.
+
+import { Scene } from './scene.js';
+import { Veil } from './veil.js';
+import { Plain } from './plain.js';
+import { grid, page, measureGrid, smooth, PixelText, PixelButton, Vein, DotFade } from './pixel.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const token = new URLSearchParams(location.search).get('t') || '';
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
+
+// ---- where the eye is and how it feels on every screen. x, y and size are fractions of the window -------------------
+const VIEWS = {
+  home: { x: 0.715, y: 0.46, r: 0.31, open: 1, pupil: 0.32, word: 1, rage: 0.35 },
+  setup: { x: 0.715, y: 0.46, r: 0.31, open: 0, pupil: 0.3, word: 1, rage: 0.3 },
+  memory: { x: 0.755, y: 0.50, r: 0.33, open: 0.92, pupil: 0.3, word: 0, rage: 0.3 },
+  options: { x: 0.80, y: 0.40, r: 0.30, open: 0.50, pupil: 0.35, word: 0, rage: 0.4 },
+  working: { x: 0.735, y: 0.48, r: 0.33, open: 0, pupil: 0.25, word: 0, rage: 0.2 },
+  launching: { x: 0.66, y: 0.47, r: 0.31, open: 1, pupil: 0.3, word: 1, rage: 0.4, throat: 1 },
+  signin: { x: 0.755, y: 0.46, r: 0.32, open: 0.42, pupil: 0.45, word: 0, rage: 0.3 },
+  error: { x: 0.735, y: 0.46, r: 0.33, open: 0.86, pupil: 0.06, word: 0, rage: 1, up: 1 },
+};
+
+// ---- parts ----------------------------------------------------------------------------------------------------------
+let scene = null, veil = null, state = null, screen = null, back = 'home', turning = false, blood = 0, bloodWant = 0;
+const parts = new Map();       // screen name -> list of its parts in reading order
+const partOf = new Map();      // element -> part
+const mouse = { x: 0, y: 0, seen: false, at: 0 };
+
+function build() {
+  for (const s of $$('.screen')) {
+    const list = [];
+    for (const el of $$('[data-px], [data-fade], [data-vein]', s)) list.push(make(el));
+    parts.set(s.id, list);
+  }
+}
+function make(el) {
+  const kind = el.dataset.px; let p;
+  if (el.dataset.vein) p = new Vein(el, +el.dataset.vein);
+  else if (kind === 'title' || kind === 'huge') p = new PixelText(el, kind, kind === 'huge' ? { fade: 0.42, ...(el.id === 'working-big' && { blood: () => blood, quick: 0.09 }) } : {});
+  else if (kind) p = new PixelButton(el, { kind, type: kind === 'slab' ? 'play' : 'label', w: { slab: 179, row: 179 }[kind], h: { slab: 34, row: 20 }[kind], onPress: ring });
+  else p = new DotFade(el);
+  partOf.set(el, p); return p;
+}
+const part = (id) => partOf.get(typeof id === 'string' ? $(id) : id);
+const text = (id, v) => { const el = $(id), p = partOf.get(el); if (p?.set) p.set(v); else if (el.textContent !== v) el.textContent = v; };
+function ring(x, y, kind) { scene.shock(x / grid.c, y / grid.c, kind === 'slab' ? 1 : 0.55); feel.flinch = kind === 'slab' ? 0.5 : 1; }
+
+// ---- talking to the launcher program --------------------------------------------------------------------------------
+async function send(name, value = '') {
+  try {
+    const r = await fetch(`do/${name}?v=${encodeURIComponent(value)}`, { method: 'POST', headers: { 'X-FleshCraft': token } });
+    if (r.ok) return await r.json();
+    return { error: await r.text() };
+  } catch { return { error: 'The launcher program stopped answering.' }; }
+}
+async function poll() {
+  try { const r = await fetch('state', { cache: 'no-store', headers: { 'X-FleshCraft': token } }); if (r.ok) take(await r.json()); } catch { /* the program is closing */ }
+  setTimeout(poll, state && ['working', 'launching'].includes(state.phase) ? 120 : 350);
+}
+
+const GB = (mb) => Math.round(mb / 1024);
+function take(s) {
+  const first = !state; state = s;
+  if (first) { chips(); $$('.version').forEach((v) => { v.textContent = `Version ${s.version}`; }); }
+  const ram = s.ram.chosen || s.ram.auto, auto = !s.ram.chosen;
+  part('#home-memory').set(`Memory ${GB(ram)} GB`); part('#setup-memory').set(`Memory ${GB(ram)} GB`);
+  text('#memory-big', `${GB(ram)} GB`);
+  text('#memory-text', `How much of this computer's ${GB(s.ram.total)} GB Minecraft may use while it runs. Automatic is right for almost everyone.`);
+  $$('#memory-chips button').forEach((b) => partOf.get(b).select(+b.dataset.mb === (auto ? 0 : s.ram.chosen)));
+  feel.memory = clamp((GB(ram) - 2) / 6);
+  row('auto', s.auto ? 'On' : 'Off'); row('choose', 'Choose'); row('folder', 'Open', !s.installed); row('icon', s.icon ? 'Done' : 'Add', !s.installed);
+  row('signin', s.account || 'Sign in', !s.installed); row('copy', copied > performance.now() ? 'Copied' : 'Copy');
+  const kit = s.kit;
+  text('#setup-lead', kit ? 'It is already on this computer.' : 'The game files are missing.');
+  text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}. Nothing is downloaded.` : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
+  part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit;
+  text('#signin-text', s.needs === 'game'
+    ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. Prism opens now. Sign in there with your Microsoft account and press Launch once, so it can fetch Minecraft. After that, FleshCraft plays without the internet.'
+    : 'FleshCraft plays offline, but Minecraft still wants to know that you own it. Prism opens now. Sign in there once with your Microsoft account, then come back here.');
+  const j = s.job || {};
+  if (s.phase === 'working') {
+    text('#working-big', `${Math.floor(j.percent || 0)}%`); text('#working-status', j.status || ''); text('#working-detail', j.detail || '');
+    part('#working-vein').want = bloodWant = (j.percent || 0) / 100; feel.progress = bloodWant;
+  } else if (s.phase === 'launching' || s.phase === 'playing') {
+    text('#launching-status', j.status || 'Waking it up'); text('#launching-detail', j.detail || '');
+    feel.progress = (j.percent || 0) / 100; part('#launching-vein').want = bloodWant = feel.progress; $('#launching-stop').hidden = s.phase === 'playing' || !s.canStop;
+  } else bloodWant = 0;
+  text('#error-text', s.error || ''); text('#error-t', s.errorTitle || 'It would not start');
+  follow(first);
+}
+function row(name, value, off = false) { const b = $(`#options [data-do="${name}"]`); b.disabled = off; part(b).setValue(value); }
+function chips() {
+  const box = $('#memory-chips');
+  for (const mb of [0, 3072, 4096, 6144, 8192]) {
+    const b = box.appendChild(document.createElement('button')); b.dataset.mb = mb; b.dataset.label = mb ? `${GB(mb)}` : 'Automatic'; b.disabled = mb > state.ram.total - 2048;
+    b.setAttribute('aria-label', mb ? `${GB(mb)} gigabytes` : 'Automatic');
+    const p = new PixelButton(b, { kind: 'box', w: mb ? 24 : 71, h: 24, onPress: ring }); partOf.set(b, p); parts.get('memory').splice(-1, 0, p);
+    b.addEventListener('click', async () => { const r = await send('memory', mb); if (r.state) take(r.state); });
+  }
+}
+
+// ---- which screen ---------------------------------------------------------------------------------------------------
+// The launcher program decides the big steps (its phase); memory and options are only the page's own.
+let asked = '', leaving = false;
+function follow(first) {
+  const p = state.phase;
+  if (p === 'playing') return finish();
+  const base = p === 'idle' ? (state.installed ? 'home' : 'setup') : p;
+  if (base === asked && !first) return;
+  asked = base; if (base === 'home' || base === 'setup') back = base;
+  show(base, first ? 'wake' : base === 'launching' ? 'swallow' : 'blink');
+}
+const main = { home: '#play', setup: '#setup-go', memory: '#memory-chips [aria-pressed=true]', options: '#options .rows button', signin: '#signin-go', error: '#error-go', launching: '#launching-stop' };
+let next = null;
+async function show(name, how = 'blink') {
+  if (turning) { next = [name, how]; return; }
+  if (name === screen) return;
+  turning = true;
+  const gone = parts.get(screen) || [], from = screen;
+  $('.screen.live')?.classList.remove('live');
+  gone.forEach((p) => p.appear(0));
+  if (from === 'launching' && how === 'blink') how = 'swallow';
+  if (veil && how !== 'wake') {
+    if (how === 'swallow') { feel.dive = 1; await play(560, (k) => veil.show('swallow', k * k * (0.4 + 0.6 * k), clock, scene.v.eyeX + scene.v.gx * scene.v.eyeR * 0.45, scene.v.eyeY + scene.v.gy * scene.v.eyeR * 0.3)); }
+    else await play(210, (k) => veil.show('blink', k * k * (3 - 2 * k), clock));
+  } else await wait(how === 'wake' ? 0 : 180);
+  $('.screen.on')?.classList.remove('on');
+  page.clear(); screen = name; $('#' + name).classList.add('on', 'live'); feel.dive = 0; settle(how === 'wake'); hint('');
+  const here = parts.get(name); place(here);
+  here.forEach((p, i) => setTimeout(() => { if (screen === name) p.appear(1); }, (how === 'wake' ? 420 : how === 'swallow' ? 420 : 150) + i * (here.length > 7 ? 30 : 55)));
+  $(main[name])?.focus({ preventScroll: true });
+  if (veil && how !== 'wake') {
+    if (how === 'swallow') await play(760, (k) => veil.show('uncover', 1 - (1 - k) ** 2.2, clock, scene.v.eyeX, scene.v.eyeY));
+    else { await wait(40); await play(300, (k) => veil.show('blink', (1 - k) ** 2 * (1 + 2 * k), clock)); }
+    veil.hide();
+  }
+  turning = false;
+  if (next) { const n = next; next = null; show(...n); }
+}
+async function finish() {
+  if (leaving) return; leaving = true;
+  feel.flood = 1; parts.get(screen)?.forEach((p) => p.appear(0)); await wait(900);
+  if (veil) await play(420, (k) => veil.show('dissolve', k, clock));
+  send('quit');
+}
+// play runs one animation: step gets a number that goes from 0 to 1.
+function play(ms, step) {
+  if (calmMotion.matches) ms = Math.min(ms, 120);
+  return new Promise((done) => { running = { t: 0, ms, step, done }; });
+}
+let running = null;
+
+// ---- the eye --------------------------------------------------------------------------------------------------------
+const feel = { flinch: 0, memory: 0.5, progress: 0, dive: 0, flood: 0, eager: 0, heart: 0, beat: 0, blink: 1, blinkAt: 3, lookAt: 0, gx: 0, gy: 0, wx: 0, wy: 0, woke: 0 };
+let clock = 0;
+function settle(first) {
+    const v = scene.v, w = VIEWS[screen];
+  v.eyeX = grid.w * w.x; v.eyeY = grid.h * w.y; v.eyeR = grid.w * w.r; v.throat = w.throat || 0; v.wordInk = w.word ? (first ? 0 : 1) : 0; v.calmX = Math.min(grid.w * 0.47, 200);
+  v.calm = w.throat ? 0.85 : 1; if (first) { v.open = 0; v.level = 0; }
+  if (w.throat) { v.travel = 0; v.end = 0; }
+}
+function beatOf(p) { return Math.exp(-(((p - 0.10) / 0.055) ** 2)) + 0.62 * Math.exp(-(((p - 0.33) / 0.07) ** 2)); }
+function live(dt) {
+  const v = scene.v, w = VIEWS[screen], quiet = calmMotion.matches, ease = (k) => 1 - Math.exp(-dt * k);
+  feel.woke += dt;
+  const eager = partOf.get($('#play')).wantHover && screen === 'home' ? 1 : partOf.get($('#setup-go')).wantHover && screen === 'setup' ? 1 : 0;
+  feel.eager += (eager - feel.eager) * ease(5);
+  feel.heart = (feel.heart + dt * (0.95 + 0.75 * feel.eager + (w.throat ? 0.6 + feel.progress : 0) + (w.up ? 0.5 : 0))) % 1;
+  feel.beat = quiet ? 0 : beatOf(feel.heart); v.beat = feel.beat * (0.55 + 0.45 * feel.eager);
+  // where it looks: at the pointer, and around on its own when nobody moves it
+  const idle = performance.now() - mouse.at > 6000 || !mouse.seen;
+  if (idle && clock > feel.lookAt) { feel.lookAt = clock + 1.2 + Math.random() * 3; feel.wx = (Math.random() - 0.62) * 1.5; feel.wy = (Math.random() - 0.4) * 0.9; }
+  let gx = idle ? feel.wx : clamp((mouse.x - v.eyeX) / (grid.w * 0.42), -1, 1), gy = idle ? feel.wy : clamp((mouse.y - v.eyeY) / (grid.h * 0.5), -1, 1);
+  if (w.up) { gx = 0.15 + 0.1 * Math.sin(clock * 9) * (Math.sin(clock * 0.9) > 0.6 ? 1 : 0); gy = -1.15; }
+  if (quiet) { gx = -0.3; gy = 0.1; }
+  feel.gx += (gx - feel.gx) * ease(idle ? 16 : 11); feel.gy += (gy - feel.gy) * ease(idle ? 16 : 11);
+  v.gx = feel.gx + 0.012 * Math.sin(clock * 7.3); v.gy = feel.gy + 0.012 * Math.sin(clock * 5.9);
+  // lids: how far this screen opens them, now and then a blink, a flinch when poked
+  if (clock > feel.blinkAt) { feel.blink = 0; feel.blinkAt = clock + (Math.random() < 0.18 ? 0.35 : 3.5 + Math.random() * 5); }
+  feel.blink = Math.min(1, feel.blink + dt / 0.26); feel.flinch = Math.max(0, feel.flinch - dt / 0.5);
+  const lid = quiet ? 1 : Math.abs(feel.blink * 2 - 1), pinch = 1 - 0.55 * smooth(0, 1, feel.flinch) * (1 - feel.flinch * 0.3);
+  let open = w.open; if (screen === 'working') open = 0.05 + 0.95 * feel.progress; if (screen === 'setup') open = 0.10 + 0.05 * Math.sin(clock * 1.1) + 0.42 * feel.eager;
+  v.open += ((open > 0.2 ? open * smooth(0, 0.8, lid) : open) * pinch * smooth(0.25, 1.1, feel.woke) - v.open) * ease(lid < 1 ? 38 : screen === 'working' ? 3 : 9);
+  let pupil = w.pupil + 0.03 * Math.sin(clock * 0.9) + 0.42 * feel.eager; if (screen === 'memory') pupil = 0.04 + 0.86 * feel.memory;
+  v.pupil += ((feel.dive ? 1.15 : pupil * (1 - 0.8 * feel.flinch)) - v.pupil) * ease(feel.dive ? 9 : feel.flinch > 0.3 ? 14 : 4.5);
+  v.rage += (w.rage - v.rage) * ease(3); if (feel.dive) v.eyeR *= 1 + dt * 0.55;
+  v.lx += (mouse.x - v.lx) * ease(18); v.ly += (mouse.y - v.ly) * ease(18); v.lamp += ((mouse.seen ? 1 : 0) - v.lamp) * ease(5);
+  // letters: they condense at the start; blood rises in FLESH when Play is touched, or with the loading
+  if (w.word) v.wordInk = Math.min(1, v.wordInk + (feel.woke > 0.35 ? dt / 0.9 : 0));
+  blood += (bloodWant - blood) * ease(3); v.wordBlood += ((w.throat ? feel.progress : 0.62 * feel.eager) - v.wordBlood) * ease(w.throat ? 2.5 : 4);
+  v.level += (1 - v.level) * ease(4);
+  // the throat: faster and brighter the further the game has loaded
+  if (w.throat) { v.travel += dt * (quiet ? 0.1 : 0.55 + 0.9 * feel.progress + 0.35 * feel.beat + 5 * feel.flood); v.end += ((feel.flood ? 3.2 : 0.06 + 0.62 * feel.progress) - v.end) * ease(feel.flood ? 2.6 : 1.6); }
+}
+
+// ---- drawing --------------------------------------------------------------------------------------------------------
+let before = performance.now(), owed = 0, odd = false, half = false, seen = -30, spent = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const real = (now - before) / 1000; before = now;
+  if (document.hidden) return;
+  tune(real); owed += Math.min(real, 0.05); odd = !odd;
+  if (half && odd) return;
+  const dt = Math.min(owed, 0.1); owed = 0; clock += dt;
+  if (screen) { for (const p of parts.get(screen)) p.draw(clock, dt, feel.beat); live(dt); scene.draw(clock, dt); }
+  if (running) { const r = running; r.t += dt * 1000; const k = Math.min(1, r.t / r.ms); r.step(k); if (k >= 1) { running = null; r.done(); } }
+}
+// tune keeps weak computers smooth. If thirty frames in a row were slow on average, the flesh's relief is refreshed less
+// often; if that was not enough, everything is drawn on every second frame, which is a steady 30 pictures a second.
+function tune(real) {
+  if (real > 0.25 || half) return;
+  if (++seen > 0) spent += real;
+  if (seen < 30) return;
+  if (spent / seen > 0.021) { if (scene.every < 4) scene.every = 4; else half = true; }
+  seen = 0; spent = 0;
+}
+function place(list) { for (const p of list || []) p.place?.(); }
+function resize() {
+  measureGrid();
+  page.size(grid.w, grid.h); scene.page = page; scene.pageW = Math.min(grid.w, 200);
+  for (const k of [scene, veil]) if (k) { k.canvas.style.width = grid.w * grid.c + 'px'; k.canvas.style.height = grid.h * grid.c + 'px'; k.resize(grid.w, grid.h); }
+  if (screen) { const ink = scene.v.wordInk; settle(); scene.v.wordInk = ink; place(parts.get(screen)); parts.get(screen).forEach((p) => { p.dirty = true; p.idle = 0; p.last = -1; if (p instanceof DotFade) p.v = p.want - 0.001; }); }
+}
+
+// ---- input ----------------------------------------------------------------------------------------------------------
+let copied = 0;
+async function act(name) {
+  if (name === 'copy') { const r = await send('copy'); if (!r.error) { copied = performance.now() + 2500; const b = part('#error-copy'); b.set('Copied'); setTimeout(() => b.set('Copy details'), 2500); } return; }
+  const r = await send(name); if (r.state) take(r.state);
+}
+function hint(v) { const el = $('#options-hint'), p = partOf.get(el); if (el.dataset.now === v) return; el.dataset.now = v; clearTimeout(hint.t); p.appear(0); if (v) hint.t = setTimeout(() => { el.textContent = v; p.appear(1); }, el.textContent ? 150 : 0); }
+function goBack() { if (screen === 'memory' || screen === 'options') show(back); else if (screen === 'signin' || screen === 'error') act('back'); else if (screen === 'launching' && state?.canStop) act('stop'); }
+addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.disabled || !b.closest('.live')) return;
+  if (b.id === 'setup-go') act(state.kit ? 'install' : 'choose');
+  else if (b.dataset.do) act(b.dataset.do);
+  else if (b.dataset.go) show(b.dataset.go);
+  else if ('back' in b.dataset) goBack();
+});
+addEventListener('pointermove', (e) => { mouse.x = e.clientX / grid.c; mouse.y = e.clientY / grid.c; mouse.seen = true; mouse.at = performance.now(); });
+document.documentElement.addEventListener('pointerleave', () => { mouse.seen = false; });
+addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button') || !screen) return;
+  const x = e.clientX / grid.c, y = e.clientY / grid.c, v = scene.v; scene.shock(x, y, 0.6);
+  if (!v.throat && Math.hypot((x - v.eyeX) / v.eyeR, (y - v.eyeY) / (v.eyeR * 0.5)) < 1) { feel.flinch = 1; feel.blink = 0; }
+});
+for (const b of $$('#options .rows button')) { b.addEventListener('pointerenter', () => hint(b.dataset.hint)); b.addEventListener('focus', () => { if (screen === 'options') hint(b.dataset.hint); }); }
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') return goBack();
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!step) return;
+  const all = $$('.live button').filter((b) => !b.disabled && b.offsetParent), i = all.indexOf(document.activeElement);
+  e.preventDefault(); all[(i + step + all.length) % all.length]?.focus();
+});
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('dragstart', (e) => e.preventDefault());
+addEventListener('resize', resize);
+
+// ---- start ----------------------------------------------------------------------------------------------------------
+async function start() {
+  measureGrid();
+  await Promise.all(['700 28.57px "Redaction 35"', '700 50px "Redaction 20"', 'italic 20px "Redaction 50"', '11px "Departure Mono"', '18px Redaction', 'italic 24px Redaction'].map((f) => document.fonts.load(f)));
+  build();
+  try {
+    scene = new Scene($('#scene')); veil = new Veil($('#veil'));
+    const im = new Image(); im.src = 'word.png'; await im.decode(); scene.setWord(im); scene.v.wordX = 0; scene.v.wordY = 2;
+    $('#scene').addEventListener('webglcontextlost', () => location.reload());
+  } catch (e) { console.warn('no WebGL, using the plain look:', e.message); veil = null; const c = $('#scene'), n = c.cloneNode(); c.replaceWith(n); scene = new Plain(n); await scene.load('word.png'); }
+  resize(); requestAnimationFrame(frame); poll();
+  setTimeout(() => { scene.pass?.('throat'); scene.pass?.('reliefThroat'); }, 2500); // compiled ahead of time, so Play never stutters
+}
+start();
