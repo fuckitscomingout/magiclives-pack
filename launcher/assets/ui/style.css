@@ -37,6 +37,7 @@ h1 + .body { margin-top: calc(var(--c) * 6); }
 
 /* a short window, like the one a small laptop has room for: the same things, closer together */
 .short .screen { padding-top: calc(var(--c) * 10); padding-bottom: calc(var(--c) * 7); }
+.short .under-word { padding-top: calc(var(--c) * 100); }
 .short .foot { margin-top: calc(var(--c) * 7); }
 .short .pair { margin-top: calc(var(--c) * 6); }
 .short .hint { min-height: calc(var(--c) * 16); margin-bottom: calc(var(--c) * 6); }

@@ -30,9 +30,9 @@ export function noise(x, y) {
 }
 
 // The grid: how many device pixels one cell has, and the same in CSS pixels. Everything is a multiple of it. A cell is as
-// big as it can be while the layout still fits, which takes 360 by 225 cells; "short" windows get tighter margins.
+// big as it can be while the layout still fits, which takes 360 by 212 cells; "short" windows get tighter margins.
 export const grid = { dev: 3, c: 3, w: 0, h: 0, short: false };
-export function measureGrid(cols = 360, rows = 225) {
+export function measureGrid(cols = 360, rows = 212) {
   const d = window.devicePixelRatio || 1;
   grid.dev = Math.max(2, Math.floor(Math.min(innerWidth / cols, innerHeight / rows) * d + 0.01)); grid.c = grid.dev / d;
   grid.w = Math.ceil(innerWidth / grid.c); grid.h = Math.ceil(innerHeight / grid.c); grid.short = innerHeight / grid.c < 240;
