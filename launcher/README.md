@@ -25,7 +25,9 @@ Minecraft itself is started by Prism Launcher, in a separate offline profile tha
 3. **Minecraft's own files.** Prism fetches them from Mojang the first time the game is launched there. A kit made with
    `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
 
-Some mods in the pack may not be passed on either without their author's permission. Check that before you publish a kit.
+Four more files in the kit may not be passed on without their authors' permission: Xaero's Minimap, The Man From The Fog,
+and the shader packs Hysteria and Spooklementary. A kit for your own computers is fine. Get the permissions, or leave the
+files out, before you publish one.
 
 ## Build and test
 
