@@ -72,6 +72,7 @@ type windowClass struct {
 const (
 	wmMove, wmSize, wmActivate, wmClose, wmDestroy = 0x03, 0x05, 0x06, 0x10, 0x02
 	wmGetMinMaxInfo, wmMoving, wmDpiChanged, wmApp = 0x24, 0x216, 0x2E0, 0x8000
+	minimized                                      = 1
 	overlappedWindow                               = 0xCF0000
 	windowClassName                                = "FleshCraftLauncher"
 	background                                     = 0x040207 // #070204, the page's own dark, written as Windows wants it (BGR)
@@ -98,6 +99,13 @@ func windowProc(hwnd, msg, w, l uintptr) uintptr {
 	switch msg {
 	case wmSize:
 		if win.view != nil && win.view.GetController() != nil {
+			if w == minimized {
+				win.view.Hide() // the page stops drawing until the window is back
+				return 0
+			}
+			if shown := call(user32, "IsWindowVisible", hwnd) != 0; shown {
+				win.view.Show()
+			}
 			win.view.Resize()
 		}
 		return 0
@@ -155,7 +163,7 @@ func makeWindow() uintptr {
 		call(user32, "AdjustWindowRectEx", uintptr(unsafe.Pointer(&size)), overlappedWindow, 0, 0)
 	}
 	sw, sh := area.Right-area.Left, area.Bottom-area.Top
-	w, h := min(size.Right-size.Left, sw*94/100), min(size.Bottom-size.Top, sh*94/100)
+	w, h := min(size.Right-size.Left, sw*94/100), min(size.Bottom-size.Top, sh) // a small screen gives all its height
 	hwnd := call(user32, "CreateWindowExW", 0, text(windowClassName), text(windowTitle), overlappedWindow,
 		uintptr(area.Left+(sw-w)/2), uintptr(area.Top+(sh-h)/2), uintptr(w), uintptr(h), 0, 0, uintptr(inst), 0)
 	for _, a := range [][2]uint32{{20, 1}, {35, background}, {34, background}, {36, 0xB9C9DA}} { // dark title bar; Windows 11 also takes its colours
@@ -214,6 +222,7 @@ func showWebView(u *ui) bool {
 	show := func() {
 		once.Do(func() {
 			call(user32, "ShowWindow", win.hwnd, 5)
+			view.Show() // WebView2 was made in a hidden window and draws nothing until it is told that it can be seen
 			call(user32, "SetForegroundWindow", win.hwnd)
 			view.Focus()
 		})
