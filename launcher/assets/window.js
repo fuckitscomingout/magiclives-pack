@@ -3,11 +3,16 @@ ObjC.import('Cocoa'); ObjC.import('WebKit');
 function run(argv) {
   const [url, title, wide, high, icon] = argv; let w = parseInt(wide), h = parseInt(high);
   const app = $.NSApplication.sharedApplication, no = $.NSNumber.numberWithBool(false), yes = $.NSNumber.numberWithBool(true);
+  $.NSProcessInfo.processInfo.processName = 'FleshCraft'; // otherwise the menu bar says "osascript"
   app.setActivationPolicy(0);
+  const bar = $.NSMenu.alloc.init, first = $.NSMenuItem.alloc.init, menu = $.NSMenu.alloc.initWithTitle('FleshCraft');
+  for (const [name, does, key] of [['Hide FleshCraft', 'hide:', 'h'], ['Minimize', 'performMiniaturize:', 'm'], ['Close', 'performClose:', 'w'], ['Quit FleshCraft', 'terminate:', 'q']])
+    menu.addItem($.NSMenuItem.alloc.initWithTitleActionKeyEquivalent(name, does, key));
+  first.submenu = menu; bar.addItem(first); app.mainMenu = bar;
   try { const img = $.NSImage.alloc.initWithContentsOfFile(icon); if (img) app.applicationIconImage = img; } catch (e) {}
   ObjC.registerSubclass({ name: 'FCWinDelegate', protocols: ['NSWindowDelegate'],
     methods: { 'windowWillClose:': { types: ['void', ['id']], implementation() { $.NSApp.terminate(null); } } } });
-  try { const f = $.NSScreen.mainScreen.visibleFrame; w = Math.min(w, Math.floor(f.size.width * 0.94)); h = Math.min(h, Math.floor(f.size.height * 0.94 - 28)); } catch (e) {}
+  try { const f = $.NSScreen.mainScreen.visibleFrame; w = Math.min(w, Math.floor(f.size.width * 0.94)); h = Math.min(h, Math.floor(f.size.height - 28)); } catch (e) {}
   const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, w, h), 1 | 2 | 4 | 8, 2, false); // titled, closable, miniaturizable, resizable
   win.contentMinSize = $.NSMakeSize(Math.min(760, w), Math.min(520, h));
   win.collectionBehavior = 128; // the green button means full screen
