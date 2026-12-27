@@ -281,11 +281,15 @@ func (l *launcher) back() {
 
 func (l *launcher) stopPlay() {
 	l.mu.Lock()
-	if l.stop != nil {
-		close(l.stop)
-		l.stop = nil
+	defer l.mu.Unlock()
+	if l.stop == nil {
+		return
 	}
-	l.mu.Unlock()
+	select {
+	case <-l.stop: // pressed twice
+	default:
+		close(l.stop)
+	}
 }
 
 // friendly turns a technical error into a sentence a player can act on.

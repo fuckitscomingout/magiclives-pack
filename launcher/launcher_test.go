@@ -539,6 +539,21 @@ func TestPlayStopsAndFails(t *testing.T) {
 	l := home(t)
 	complete(t, l)
 	fakePrism(t, l, `sleep 60`)
+	idle := func() {
+		for i := 0; i < 200 && l.busy(); i++ {
+			time.Sleep(20 * time.Millisecond)
+		}
+		if l.phase != "idle" || len(processes(l.lay)) > 0 {
+			t.Errorf("after Stop: phase %s, still running %v", l.phase, processes(l.lay))
+		}
+	}
+	l.startPlay()
+	l.stopPlay() // in the very first moment, and twice
+	l.stopPlay()
+	idle()
+	if fileExists(filepath.Join(l.lay.Root, "args")) {
+		t.Error("Prism was started although Stop came first")
+	}
 	l.startPlay()
 	for i := 0; i < 100; i++ {
 		l.mu.Lock()
@@ -550,12 +565,7 @@ func TestPlayStopsAndFails(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	l.stopPlay()
-	for i := 0; i < 200 && l.busy(); i++ {
-		time.Sleep(20 * time.Millisecond)
-	}
-	if l.phase != "idle" || len(processes(l.lay)) > 0 {
-		t.Errorf("after Stop: phase %s, still running %v", l.phase, processes(l.lay))
-	}
+	idle()
 	fakePrism(t, l, `echo '1.0 Critical: Launch failed: no idea' >> $P; exit 1`)
 	err, _ := runPlay(t, l)
 	if err == nil {
