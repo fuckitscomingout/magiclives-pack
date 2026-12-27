@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -61,13 +62,28 @@ func processes(lay layout) (list []process) {
 	return list
 }
 
+// startPrism starts Prism. When it only starts the game, its first window stays small in the taskbar: that is always
+// its "please wait" box, which would lie over the loading screen. Windows after that one, like an error, open normally.
 func startPrism(lay layout, args ...string) error {
-	cmd := exec.Command(lay.PrismExe, args...)
-	cmd.Dir = lay.PrismDir
-	if err := cmd.Start(); err != nil {
+	exe, err := windows.UTF16PtrFromString(lay.PrismExe)
+	if err != nil {
 		return err
 	}
-	return cmd.Process.Release()
+	line, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{lay.PrismExe}, args...)))
+	if err != nil {
+		return err
+	}
+	dir, _ := windows.UTF16PtrFromString(lay.PrismDir)
+	how := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
+	if slices.Contains(args, "--launch") {
+		how.Flags, how.ShowWindow = windows.STARTF_USESHOWWINDOW, windows.SW_SHOWMINNOACTIVE
+	}
+	var p windows.ProcessInformation
+	if err := windows.CreateProcess(exe, line, nil, nil, false, 0, nil, dir, &how, &p); err != nil {
+		return err
+	}
+	windows.CloseHandle(p.Thread)
+	return windows.CloseHandle(p.Process)
 }
 
 func copyToClipboard(text string) error {
