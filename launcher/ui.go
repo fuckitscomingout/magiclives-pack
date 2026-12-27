@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
@@ -38,7 +39,11 @@ type ui struct {
 	once  sync.Once
 	asked atomic.Int64 // when the page last asked for the state
 	files fs.FS
+	own   bool // the window is our own and already dark
 }
+
+// darkPage keeps a browser's window from starting white. In our own window it would turn our dark colour into a grey.
+const darkPage = `<meta name="color-scheme" content="dark">`
 
 func (u *ui) close() { u.once.Do(func() { close(u.quit) }) }
 
@@ -77,6 +82,9 @@ func (u *ui) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
+		}
+		if u.own {
+			b = bytes.Replace(b, []byte(darkPage), nil, 1)
 		}
 		h.Set("Content-Type", kinds[path.Ext(name)])
 		w.Write(b)

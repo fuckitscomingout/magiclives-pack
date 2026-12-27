@@ -674,3 +674,9 @@ func TestPageUsesNothingFromOutside(t *testing.T) {
 		return nil
 	})
 }
+
+// The page's dark start is a line that our own window takes out again, so it has to be there word for word.
+func TestPageStartsDark(t *testing.T) {
+	b, _ := uiFiles.ReadFile("assets/ui/index.html")
+	has(t, string(b), darkPage, `<body bgcolor="#070204">`)
+}

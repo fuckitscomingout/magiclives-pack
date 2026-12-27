@@ -206,7 +206,7 @@ func showWebView(u *ui) bool {
 		call(user32, "DestroyWindow", win.hwnd)
 		return false
 	}
-	win.view = view
+	win.view, u.own = view, true
 	if s, err := view.GetSettings(); err == nil {
 		s.PutAreDefaultContextMenusEnabled(false)
 		s.PutAreDevToolsEnabled(false)
