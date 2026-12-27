@@ -1,0 +1,80 @@
+# FleshCraft launcher
+
+One program for Windows, macOS and Linux. It installs FleshCraft from files that are already on the computer, sets how
+much memory the game gets, and starts the game.
+
+**It never uses the network.** There is no update check, no download, no server status and no server address in it.
+Minecraft itself is started by Prism Launcher, in a separate offline profile that cannot reach the internet either.
+
+## What a player sees
+
+| Screen | What it does |
+| --- | --- |
+| Home | PLAY, Memory, Options |
+| Install | installs from a `FleshCraft-Files` folder or zip next to the launcher, or from one chosen with Browse |
+| Memory | Automatic, 3, 4, 6 or 8 GB |
+| Options | start right away, repair or update from files, open the game folder, Desktop icon, account, copy details |
+| Loading | the real start of the game, read from Prism's log and the game's log, with a Stop button |
+
+## What a new computer needs
+
+1. **`FleshCraft-Files`** next to the launcher: the mods, configs and shaders, Prism Launcher and Java 17. Make it with
+   `tools/make-kit.py` (it only reads and writes local files; run it with `--help`).
+2. **One sign-in with Microsoft in Prism.** Only Prism can do this, and it needs the internet once. The launcher opens
+   Prism for it and moves on by itself when it is done.
+3. **Minecraft's own files.** Prism fetches them from Mojang the first time the game is launched there. A kit made with
+   `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
+
+Some mods in the pack may not be passed on either without their author's permission. Check that before you publish a kit.
+
+## Build and test
+
+    ./build.sh        # needs Go, Python 3, go-winres and rcodesign; writes dist/
+    go test ./...     # includes the checks that keep network code out
+
+The files are called `FleshCraft-Launcher*`, so they cannot be mistaken for the published `FleshCraft-Setup*` downloads.
+
+For scripts and tests:
+
+| Variable | Meaning |
+| --- | --- |
+| `ML_ROOT`, `ML_DESKTOP` | use this folder instead of the normal install folder / Desktop |
+| `ML_NO_GUI=install` or `play` | do the job without a window |
+| `ML_UI_PORT` | fixed port for the page |
+| `ML_NO_WEBVIEW2=1` (Windows), `ML_NO_WEBVIEW=1` (macOS) | use a browser window instead of the built-in one |
+| `ML_BROWSER_FLAGS` | extra options for that browser window |
+
+## How it fits together
+
+| File | Job |
+| --- | --- |
+| `launcher.go` | what the launcher is doing now, settings, error messages, log |
+| `kit.go` | `FleshCraft-Files`: find it, check every file by SHA-256, install, repair, update |
+| `engine.go` | unpack Prism and Java, write the game's settings |
+| `profile.go` | the offline profile (below) |
+| `launch.go` | start the game and follow the two logs for the loading bar |
+| `ui.go` | hands the page to our own window on 127.0.0.1; every request needs a secret made at start |
+| `window_*.go` | the window: WebView2 on Windows, WKWebView on macOS, a browser app window on Linux |
+| `nonetwork.go` | options that stop the browser engine from contacting anything by itself |
+
+**The offline profile** is a second Prism folder, `<install folder>/offline`. Its proxy points at port 9 of this
+computer, where nothing answers, so whatever Prism tries by itself stops there. Its big folders are links to the ones
+the game already has: nothing is stored twice and the worlds are the same. It knows the player's name but holds no
+account keys. **Never delete it with `os.RemoveAll`:** the links lead to the player's worlds.
+
+**The page** is `assets/ui`. Everything you see is drawn in square cells about 3 screen pixels wide:
+
+- `glsl.js` has the shared parts. `bayer8` is the fixed 8 by 8 threshold pattern; `ramp` uses it to pick one of two
+  neighbouring colours for a cell. The pattern never moves, only the brightness under it does. That is why it reads as
+  a dithered picture and not as noise.
+- `scene.js` draws the flesh, the eye, the letters and the throat. `veil.js` draws the four screen changes, one small
+  shader each. `pixel.js` draws titles, buttons and the loading vein.
+- `plain.js` is the still version for a computer without WebGL2. With "reduce motion" switched on in the system, screens
+  change almost at once and the eye holds still.
+
+## Rules
+
+- No network code. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
+- Keep shaders cheap: a computer without a graphics card works through every branch for every cell.
+- The pack's own `README.md`, `MAC-GUIDE.md` and `README-hosting.txt` are part of the live pack. This folder is not
+  (`.packwizignore`).
