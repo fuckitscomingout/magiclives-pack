@@ -69,6 +69,8 @@ account keys. **Never delete it with `os.RemoveAll`:** the links lead to the pla
   a dithered picture and not as noise.
 - `scene.js` draws the flesh, the eye, the letters and the throat. `veil.js` draws the four screen changes, one small
   shader each. `pixel.js` draws titles, buttons and the loading vein.
+- `glyphs.js` holds the letters of titles and buttons as finished dot patterns, so they look the same on every system.
+  `tools/make-glyphs.py` makes it from the fonts in `tools/fonts`.
 - `plain.js` is the still version for a computer without WebGL2. With "reduce motion" switched on in the system, screens
   change almost at once and the eye holds still.
 

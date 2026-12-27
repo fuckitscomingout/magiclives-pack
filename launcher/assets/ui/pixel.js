@@ -1,6 +1,8 @@
 // Everything outside the scene that lives on the same grid of square cells: pixel text, buttons, the vein that shows
 // progress, and the dot masks that let ordinary text appear and vanish cell by cell.
 
+import { GLYPHS, KERN } from './glyphs.js';
+
 const ORDER = new Float32Array(64);
 for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
   const q = x ^ y, v = ((q & 1) << 5) | ((y & 1) << 4) | ((q & 2) << 2) | ((y & 2) << 1) | ((q & 4) >> 1) | ((y & 4) >> 2);
@@ -39,26 +41,25 @@ export function measureGrid(cols = 360, rows = 225) {
   document.documentElement.classList.toggle('short', grid.short);
 }
 
-// Each of these fonts has one size at which a pixel of the font is exactly one cell.
-export const TYPE = {
-  play: { font: '700 28.5714px "Redaction 35"', rise: 21, line: 26 },
-  huge: { font: '700 50px "Redaction 20"', rise: 36, line: 42 },
-  title: { font: 'italic 400 20px "Redaction 50"', rise: 15, line: 20 },
-  label: { font: '400 11px "Departure Mono"', rise: 8, line: 13 },
-};
-const scratch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+// The sizes of the lettering in cells: how far letters rise above their line, and from one line to the next.
+export const TYPE = { play: { rise: 21, line: 26 }, huge: { rise: 36, line: 42 }, title: { rise: 15, line: 20 }, label: { rise: 8, line: 13 } };
 const cache = new Map();
 
-// maskOf turns text into a picture of ones and zeros, one per cell.
+// maskOf turns text into a picture of ones and zeros, one per cell, from the ready-made letters in glyphs.js.
 export function maskOf(text, type) {
   const key = type + '|' + text; if (cache.has(key)) return cache.get(key);
-  const t = TYPE[type], lines = String(text).split('\n'); scratch.font = t.font;
-  const w = Math.max(1, ...lines.map((l) => Math.ceil(scratch.measureText(l).width))) + 4, h = t.line * lines.length + 4;
-  scratch.canvas.width = w; scratch.canvas.height = h; scratch.font = t.font; scratch.textBaseline = 'alphabetic'; scratch.fillStyle = '#fff';
-  lines.forEach((l, i) => scratch.fillText(l, 1, t.rise + i * t.line + 1));
-  const d = scratch.getImageData(0, 0, w, h).data, bits = new Uint8Array(w * h);
-  let right = 0, left = w;
-  for (let i = 0; i < bits.length; i++) if (d[i * 4 + 3] > 127) { bits[i] = 1; const x = i % w; if (x > right) right = x; if (x < left) left = x; }
+  const { rise, line } = TYPE[type], near = KERN[type], lines = String(text).split('\n'), ink = []; let w = 1;
+  lines.forEach((l, i) => {
+    let pen = 1, last = '';
+    for (const c of l) {
+      const [step, x, up, wide, dots] = GLYPHS[type][c] || GLYPHS[type]['?']; pen += near[last + c] || 0;
+      for (let k = 0; k < dots.length * 4; k++) if (parseInt(dots[k >> 2], 16) >> (3 - (k & 3)) & 1) ink.push(pen + x + k % wide, 1 + rise + i * line - up + Math.floor(k / wide));
+      pen += step; last = c;
+    }
+    w = Math.max(w, pen + 3);
+  });
+  const h = line * lines.length + 4, bits = new Uint8Array(w * h); let left = w, right = 0;
+  for (let k = 0; k < ink.length; k += 2) { const x = ink[k], y = ink[k + 1]; if (x >= 0 && x < w && y >= 0 && y < h) { bits[y * w + x] = 1; left = Math.min(left, x); right = Math.max(right, x); } }
   const m = { w, h, bits, left: Math.min(left, right), right: right + 1 };
   cache.set(key, m); if (cache.size > 300) cache.delete(cache.keys().next().value);
   return m;

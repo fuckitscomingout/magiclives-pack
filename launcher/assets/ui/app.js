@@ -273,7 +273,7 @@ addEventListener('resize', resize);
 // ---- start ----------------------------------------------------------------------------------------------------------
 async function start() {
   measureGrid();
-  await Promise.all(['700 28.57px "Redaction 35"', '700 50px "Redaction 20"', 'italic 20px "Redaction 50"', '11px "Departure Mono"', '18px Redaction', 'italic 24px Redaction'].map((f) => document.fonts.load(f)));
+  await Promise.all(['18px Redaction', 'italic 24px Redaction'].map((f) => document.fonts.load(f)));
   build();
   try {
     scene = new Scene($('#scene')); veil = new Veil($('#veil'));

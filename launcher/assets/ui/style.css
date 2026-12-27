@@ -1,11 +1,7 @@
 /* --c is one cell of the dither grid (about 3 px). Every size below is a whole number of cells, so type, buttons and
    artwork always sit on the same grid. --cols and --rows are the window's size in cells. All three come from pixel.js. */
-@font-face { font-family: "Redaction 20"; src: url(fonts/redaction-20-bold.woff2); font-weight: 700; }
-@font-face { font-family: "Redaction 35"; src: url(fonts/redaction-35-bold.woff2); font-weight: 700; }
-@font-face { font-family: "Redaction 50"; src: url(fonts/redaction-50-italic.woff2); font-style: italic; }
 @font-face { font-family: "Redaction"; src: url(fonts/redaction-regular.woff2); }
 @font-face { font-family: "Redaction"; src: url(fonts/redaction-italic.woff2); font-style: italic; }
-@font-face { font-family: "Departure Mono"; src: url(fonts/departure-mono.woff2); }
 
 :root { --c: 3px; --cols: 393; --rows: 246; --bone: #eddcc6; --tan: #c5927a; --dim: #8f6256; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
