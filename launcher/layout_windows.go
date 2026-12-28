@@ -47,10 +47,26 @@ func privateFolder(shared string) (string, error) {
 	}
 	how := windows.SecurityAttributes{SecurityDescriptor: lock}
 	how.Length = uint32(unsafe.Sizeof(how))
-	if err := windows.CreateDirectory(name, &how); err != nil && err != windows.ERROR_ALREADY_EXISTS {
-		return "", err
+	err = windows.CreateDirectory(name, &how)
+	if err == windows.ERROR_ALREADY_EXISTS && isMine(dir, me.User.Sid) {
+		err = nil
 	}
-	return dir, nil
+	return dir, err
+}
+
+// isMine says whether a folder was made by this player or an administrator. Everybody may make folders in ProgramData,
+// so one with the right name could be somebody else's, or a link to a place that everybody can read.
+func isMine(dir string, me *windows.SID) bool {
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	about, err := windows.GetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil {
+		return false
+	}
+	owner, _, err := about.Owner()
+	return err == nil && owner != nil && (owner.Equals(me) || owner.IsWellKnown(windows.WinBuiltinAdministratorsSid))
 }
 
 // javaCanRead says whether Java 17 can run from this folder. It knows only the letters of the alphabet that Windows is

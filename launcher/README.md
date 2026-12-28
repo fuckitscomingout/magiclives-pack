@@ -42,9 +42,9 @@ These are the folders of the older launchers, so an existing install is taken ov
 **The exception on Windows:** Java 17 only reads folder names whose letters belong to the alphabet Windows is set to. A
 player with a Russian user name on an English Windows has no such folder, so FleshCraft goes to a folder like
 `C:\ProgramData\MagicLives-1001` instead (`layout_windows.go`). The number is the player's own, and nobody else on the
-computer may open that folder, because Prism keeps the account's keys in it. Java also unpacks parts of the game into the
-temporary folder, so for these players that one is `temp` in the same place (`startPrism` in `sys_windows.go`). An install
-that already has worlds is never moved.
+computer may open that folder, because Prism keeps the account's keys in it. If somebody else made a folder with that name
+first, the launcher does not use it. Java also unpacks parts of the game into the temporary folder, so for these players
+that one is `temp` in the same place (`startPrism` in `sys_windows.go`). An install that already has worlds is never moved.
 
 ## Build and test
 
