@@ -18,7 +18,7 @@ func getLayout() layout {
 		base = filepath.Join(h, "AppData", "Local")
 	}
 	lay := windowsLayout(base, "")
-	if shared := os.Getenv("ProgramData"); shared != "" && !javaCanRead(lay.Root) && !fileExists(filepath.Join(lay.MC, "saves")) {
+	if shared := os.Getenv("ProgramData"); shared != "" && !javaCanRead(base) && !fileExists(filepath.Join(lay.MC, "saves")) {
 		return windowsLayout(shared, "") // no worlds yet, so the game never ran in the player's own folder
 	}
 	return lay
@@ -30,6 +30,11 @@ func javaCanRead(dir string) bool {
 	text, err := windows.UTF16FromString(dir)
 	if err != nil {
 		return true
+	}
+	// Windows may give a short form without such letters, like C:\Users\E431~1. Java looks up the real name behind it.
+	long := make([]uint16, windows.MAX_LONG_PATH)
+	if n, err := windows.GetLongPathName(&text[0], &long[0], uint32(len(long))); err == nil && int(n) < len(long) {
+		text = long[:n+1]
 	}
 	var lost uint32
 	const ansi, exactly = 0, 0x400 // CP_ACP, WC_NO_BEST_FIT_CHARS
