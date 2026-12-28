@@ -250,7 +250,11 @@ function say(id, v) {
   el.later = setTimeout(() => { el.textContent = v; place(); if (v) p.appear(1); }, el.textContent ? 180 : 0);
 }
 const hint = (v) => say('#options-hint', v);
-function goBack() { if (screen === 'memory' || screen === 'options') show(back); else if (screen === 'signin' || screen === 'error') act('back'); else if (screen === 'launching' && state?.canStop) act('stop'); }
+function goBack() {
+  if (state?.phase === 'launching') { if (state.canStop) act('stop'); } // also while the screen is still changing
+  else if (screen === 'memory' || screen === 'options') show(back);
+  else if (screen === 'signin' || screen === 'error') act('back');
+}
 addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled || !b.closest('.live')) return;
   if (b.id === 'setup-go') act(state.kit ? 'install' : 'choose');
