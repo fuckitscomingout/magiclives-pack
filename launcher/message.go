@@ -67,9 +67,10 @@ func messagePage(title, text string) []byte {
 	p.write(readLettering("text"), text, 14, 146, 8, 12)
 	var out bytes.Buffer
 	png.Encode(&out, p)
+	keys, _ := uiFiles.ReadFile("assets/ui/keys.js")
 	return fmt.Appendf(nil, "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">%s<title>FleshCraft</title></head>\n"+
-		"<body bgcolor=\"#070204\" style=\"margin:0;overflow:hidden\" oncontextmenu=\"return false\"><img draggable=\"false\" width=\"%d\" height=\"%d\" style=\"display:block;image-rendering:pixelated\" alt=\"%s\" src=\"data:image/png;base64,%s\"></body></html>\n",
-		darkPage, w*3, h*3, html.EscapeString(title+". "+text), base64.StdEncoding.EncodeToString(out.Bytes()))
+		"<body bgcolor=\"#070204\" style=\"margin:0;overflow:hidden\"><img width=\"%d\" height=\"%d\" style=\"display:block;image-rendering:pixelated\" alt=\"%s\" src=\"data:image/png;base64,%s\">\n<script>\n%s</script></body></html>\n",
+		darkPage, w*3, h*3, html.EscapeString(title+". "+text), base64.StdEncoding.EncodeToString(out.Bytes()), keys)
 }
 
 // The page's colours: flesh runs from black to a wet glint, bone is what letters are made of.

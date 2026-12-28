@@ -209,6 +209,10 @@ func TestMessagePage(t *testing.T) {
 	const title, said = "It would not open", `Try again. The computer said: <listen> "no" & a very-long-path-without-any-room-to-break-it-in-two/and-on-and-on`
 	page := string(messagePage(title, said))
 	has(t, page, darkPage, "image-rendering:pixelated", `width="1179" height="738"`, `alt="It would not open. Try again. The computer said: &lt;listen&gt; &#34;no&#34; &amp;`)
+	keys := source(t)["assets/ui/keys.js"] // a browser that serves as the window must not write anything either
+	has(t, page, "<script>\n"+keys+"</script>")
+	has(t, source(t)["assets/ui/app.js"], "import './keys.js';")
+	page = strings.Replace(page, keys, "", 1)
 	if left := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(page, ""); strings.TrimSpace(left) != windowTitle {
 		t.Errorf("the browser would write %q", left)
 	}

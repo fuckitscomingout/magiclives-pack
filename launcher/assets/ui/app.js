@@ -1,6 +1,7 @@
 // The launcher's page. It asks the launcher program (on this computer) what is going on a few times a second, shows
 // the matching screen, and sends button presses back. It never talks to anything else.
 
+import './keys.js';
 import { Scene, landings } from './scene.js';
 import { Veil } from './veil.js';
 import { Plain } from './plain.js';
@@ -278,14 +279,11 @@ addEventListener('pointerdown', (e) => {
 });
 for (const b of $$('#options .rows button')) { b.addEventListener('pointerenter', () => hint(b.dataset.hint)); b.addEventListener('focus', () => { if (screen === 'options') hint(b.dataset.hint); }); }
 addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && 'fgpsu'.includes(e.key.toLowerCase()) || /^F[1-9]/.test(e.key) && !/^F(4|11)$/.test(e.key)) return e.preventDefault(); // a browser's own search, print and help
   if (e.key === 'Escape') return goBack();
   const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!step) return;
   const all = $$('.live button').filter((b) => !b.disabled && b.offsetParent), i = all.indexOf(document.activeElement);
   e.preventDefault(); all[(i + step + all.length) % all.length]?.focus();
 });
-addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('dragstart', (e) => e.preventDefault());
 addEventListener('resize', resize);
 
 // ---- start ----------------------------------------------------------------------------------------------------------

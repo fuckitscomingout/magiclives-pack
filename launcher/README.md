@@ -96,6 +96,7 @@ player's worlds.
   New Century Schoolbook Bold for sentences and Times Bold for small print. A letter that is not in the table, in a
   folder's name for example, is cut to dots when it is needed (`letterOf` in `pixel.js`).
 - `plain.js` is the still version for a computer without WebGL2.
+- `keys.js` keeps a browser that serves as the window from opening its own search, print window, zoom, tabs and menus.
 - Motion can be full or calm (Options). Calm holds the eye and the blood still and fades from screen to screen. Until the
   player chooses, it follows the system: calm when "Show animations in Windows" is off or "Reduce motion" is on on a Mac.
 
