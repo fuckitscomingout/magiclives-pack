@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -19,9 +20,37 @@ func getLayout() layout {
 	}
 	lay := windowsLayout(base, "")
 	if shared := os.Getenv("ProgramData"); shared != "" && !javaCanRead(base) && !fileExists(filepath.Join(lay.MC, "saves")) {
-		return windowsLayout(shared, "") // no worlds yet, so the game never ran in the player's own folder
+		if dir, err := privateFolder(shared); err == nil {
+			return windowsLayout("", dir) // no worlds yet, so the game never ran in the player's own folder
+		}
 	}
 	return lay
+}
+
+// privateFolder gives the player a folder in ProgramData, like MagicLives-1001. Everybody who uses the computer may look
+// into ProgramData, but nobody else into this folder: Prism keeps the keys to the player's account there.
+func privateFolder(shared string) (string, error) {
+	me, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return "", err
+	}
+	id := me.User.Sid.String()
+	dir := filepath.Join(shared, "MagicLives"+id[strings.LastIndex(id, "-"):])
+	name, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return "", err
+	}
+	const all = "A;OICI;FA;;;"
+	lock, err := windows.SecurityDescriptorFromString("D:P(" + all + id + ")(" + all + "SY)(" + all + "BA)") // the player, Windows itself, administrators
+	if err != nil {
+		return "", err
+	}
+	how := windows.SecurityAttributes{SecurityDescriptor: lock}
+	how.Length = uint32(unsafe.Sizeof(how))
+	if err := windows.CreateDirectory(name, &how); err != nil && err != windows.ERROR_ALREADY_EXISTS {
+		return "", err
+	}
+	return dir, nil
 }
 
 // javaCanRead says whether Java 17 can run from this folder. It knows only the letters of the alphabet that Windows is
