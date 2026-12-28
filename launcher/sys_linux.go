@@ -9,6 +9,8 @@ import (
 	"syscall"
 )
 
+func launcherFolder() string { exe, _ := os.Executable(); return filepath.Dir(exe) }
+
 func totalRAMMB() int {
 	for _, l := range strings.Split(readText("/proc/meminfo"), "\n") {
 		if f := strings.Fields(l); len(f) >= 2 && f[0] == "MemTotal:" {

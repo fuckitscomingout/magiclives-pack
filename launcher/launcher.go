@@ -44,6 +44,8 @@ type launcher struct {
 	trouble  problem
 	lastJob  string // what "Try again" repeats
 	kit      *kit
+	locked   bool   // the kit is there, but the system does not let us read it
+	asked    bool   // our window is open and has asked how things are
 	needs    string // "" ready, "game" Minecraft's own files are missing, "account" nobody has signed in yet
 	account  string
 	ready    bool // FleshCraft is installed
@@ -110,13 +112,13 @@ func (l *launcher) look() {
 	}
 	icon := fileExists(filepath.Join(desktopDir(), desktopIconName)) && isThisProgram(l.lay.Starter)
 	l.mu.Lock()
-	chosen, have := l.set.KitPath, l.kit
+	chosen, have, locked, asked := l.set.KitPath, l.kit, l.locked, l.asked
 	l.mu.Unlock()
-	if have == nil || !fileExists(have.Path) {
-		have = findKit(chosen, l.lay)
+	if asked && !ready && (have == nil || !fileExists(have.Path)) { // not without need: macOS may ask the player about the folder, in front of our window
+		have, locked = findKit(chosen, l.lay)
 	}
 	l.mu.Lock()
-	l.ready, l.needs, l.account, l.icon, l.kit, l.looked = ready, needs, account, icon, have, time.Now()
+	l.ready, l.needs, l.account, l.icon, l.kit, l.locked, l.looked = ready, needs, account, icon, have, locked, time.Now()
 	if l.phase == "signin" && needs == "" {
 		l.phase = "idle" // the sign-in is done
 	}
@@ -125,7 +127,8 @@ func (l *launcher) look() {
 
 func (l *launcher) json() []byte {
 	l.mu.Lock()
-	idle, old := l.phase == "idle" || l.phase == "signin", time.Since(l.looked) > 2*time.Second
+	idle, old := l.phase == "idle" || l.phase == "signin", !l.asked || time.Since(l.looked) > 2*time.Second
+	l.asked = true
 	l.mu.Unlock()
 	if idle && old {
 		l.look() // so a kit folder dropped next to the launcher, or a finished sign-in, is noticed by itself
@@ -138,7 +141,7 @@ func (l *launcher) json() []byte {
 	}
 	b, _ := json.Marshal(map[string]any{
 		"version": launcherVersion, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
-		"installed": l.ready, "needs": l.needs, "account": l.account, "icon": l.icon, "kit": k, "auto": l.set.RightAway, "motion": l.set.Motion,
+		"installed": l.ready, "needs": l.needs, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion,
 		"canStop": l.stop != nil, "note": l.note,
 		"ram": map[string]int{"total": l.totalRAM, "auto": autoRAM(l.totalRAM), "chosen": l.set.MemoryMB},
 	})

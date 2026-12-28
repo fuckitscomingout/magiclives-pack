@@ -351,6 +351,10 @@ func TestTakesOverAnInstallFromTheOldLauncher(t *testing.T) {
 	put(t, "read me", l.lay.MC, "README.md")
 	makeTestKit(t, filepath.Join(l.lay.Root, kitFolder), "12.0.0", map[string]string{"pack/mods/flesh-1.jar": "new flesh"})
 	l.look()
+	if l.kit != nil {
+		t.Error("looked for the kit before the window was there to stand behind the question macOS may ask")
+	}
+	l.json() // the window asks how things are
 	if l.kit == nil {
 		t.Fatal("a kit in the FleshCraft folder must be found by itself")
 	}
@@ -368,7 +372,7 @@ func TestTakesOverAnInstallFromTheOldLauncher(t *testing.T) {
 
 func TestBadKits(t *testing.T) {
 	l := home(t)
-	dir := filepath.Join(l.lay.Root, "k")
+	dir := filepath.Join(l.lay.Root, kitFolder)
 	makeTestKit(t, dir, "12.0.0", map[string]string{"pack/mods/a.jar": "right"})
 	use := func() error {
 		k, err := readKit(dir)
@@ -388,6 +392,20 @@ func TestBadKits(t *testing.T) {
 	os.Remove(filepath.Join(dir, "pack", "mods", "a.jar"))
 	if err := use(); err == nil || !strings.Contains(err.Error(), "missing pack/mods/a.jar") {
 		t.Errorf("missing file: %v", err)
+	}
+	if runtime.GOOS != "windows" && os.Getuid() != 0 {
+		put(t, "right", dir, "pack", "mods", "a.jar")
+		for _, p := range []string{filepath.Join(dir, "pack", "mods", "a.jar"), filepath.Join(dir, kitListFile)} {
+			os.Chmod(p, 0)
+			if l.kit = nil; use() != errLocked && l.install() != errLocked {
+				t.Errorf("does not say that %s is locked", p)
+			}
+			l.asked = true
+			if l.look(); p == filepath.Join(dir, kitListFile) && !l.locked {
+				t.Error("the window does not say that the files are locked")
+			}
+			os.Chmod(p, 0o644)
+		}
 	}
 	for _, p := range []string{"../a", "/a", "pack/../../a", `pack\..\a`, "C:/a", "pack/a:b"} {
 		put(t, fmt.Sprintf(`{"format":1,"minecraft":"1","forge":"1","files":[{"path":%q}]}`, p), dir, kitListFile)

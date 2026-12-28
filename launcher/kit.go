@@ -3,13 +3,13 @@ package main
 import (
 	"archive/zip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 )
@@ -112,21 +112,19 @@ func safePath(p string) bool {
 	return p != "." && fs.ValidPath(p) && !strings.ContainsAny(p, "\\:\x00")
 }
 
-// findKit looks at the place chosen last, then next to the launcher, then in the launcher's own folder.
-func findKit(chosen string, lay layout) *kit {
+var errLocked = &problem{"The files are locked", "This computer does not let the launcher read FleshCraft-Files where it is now. Move both into a new folder in your home folder, then open the launcher there."}
+
+// findKit looks at the place chosen last, then next to the launcher, then in the launcher's own folder. locked means that
+// there are files, but the system does not let the launcher read them: macOS asks the player about some folders.
+func findKit(chosen string, lay layout) (k *kit, locked bool) {
 	try := []string{}
 	if chosen != "" {
 		try = append(try, chosen)
 	}
-	dirs := []string{lay.Root}
-	if exe, err := os.Executable(); err == nil {
-		dir := filepath.Dir(exe)
-		if i := strings.Index(exe, ".app/Contents/MacOS/"); runtime.GOOS == "darwin" && i > 0 {
-			dir = filepath.Dir(exe[:i])
+	for _, d := range []string{launcherFolder(), lay.Root} {
+		if _, err := os.ReadDir(d); errors.Is(err, fs.ErrPermission) {
+			locked = true
 		}
-		dirs = append([]string{dir}, dirs...)
-	}
-	for _, d := range dirs {
 		try = append(try, filepath.Join(d, kitFolder))
 		zips, _ := filepath.Glob(filepath.Join(d, kitFolder+"*.zip"))
 		sort.Sort(sort.Reverse(sort.StringSlice(zips)))
@@ -134,12 +132,14 @@ func findKit(chosen string, lay layout) *kit {
 	}
 	for _, p := range try {
 		if fileExists(p) {
-			if k, err := readKit(p); err == nil {
-				return k
+			k, err := readKit(p)
+			if err == nil {
+				return k, false
 			}
+			locked = locked || errors.Is(err, fs.ErrPermission)
 		}
 	}
-	return nil
+	return nil, locked
 }
 
 // installed is <Root>/installed-files.json: what the last kit put into the game folder, so the next one can tidy up.
@@ -181,6 +181,9 @@ func copyChecked(files fs.FS, f kitFile, dest string, tick func(int64)) (changed
 		}
 	}
 	in, err := files.Open(f.Path)
+	if errors.Is(err, fs.ErrPermission) {
+		return false, errLocked
+	}
 	if err != nil {
 		return false, &problem{"A file is missing", "FleshCraft-Files is missing " + f.Path + ". Copy the whole folder again, then try again."}
 	}
@@ -214,9 +217,14 @@ func (l *launcher) install() error {
 	l.progress(1, "Looking at the files", "")
 	lay, k := l.lay, l.kit
 	if k == nil {
-		if k = findKit("", lay); k == nil {
+		found, locked := findKit("", lay)
+		if locked {
+			return errLocked
+		}
+		if found == nil {
 			return &problem{"The files are missing", "Put the FleshCraft-Files folder next to this launcher, or choose it, then try again."}
 		}
+		k = found
 	}
 	if prism, game := running(lay); prism || game {
 		return &problem{"FleshCraft is open", "Close Minecraft and Prism Launcher first, then try again."}

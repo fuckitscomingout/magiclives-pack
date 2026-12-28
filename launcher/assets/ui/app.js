@@ -75,8 +75,10 @@ function take(s) {
   row('auto', s.auto ? 'On' : 'Off'); row('motion', calm() ? 'Calm' : 'Full'); row('choose', 'Choose'); row('folder', 'Open', !s.installed); row('icon', s.icon ? 'Done' : 'Add', !s.installed);
   row('signin', s.account || 'Sign in', !s.installed); row('copy', copied > performance.now() ? 'Copied' : 'Copy');
   const kit = s.kit;
-  text('#setup-lead', kit ? 'It is already on this computer.' : 'The game files are missing.');
-  text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}. Nothing is downloaded.` : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
+  text('#setup-lead', kit ? 'It is already on this computer.' : s.locked ? 'The game files are locked.' : 'The game files are missing.');
+  text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}. Nothing is downloaded.`
+    : s.locked ? 'The launcher may not read them here. Move it and FleshCraft-Files into a new folder in your home folder.'
+    : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
   part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit;
   text('#signin-text', s.needs === 'game'
     ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. This button opens Prism. Sign in there with your Microsoft account and press Launch once, so Prism can fetch Minecraft. After that, FleshCraft plays without the internet.'

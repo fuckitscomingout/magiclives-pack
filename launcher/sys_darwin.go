@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -58,6 +60,18 @@ func copyToClipboard(text string) error {
 }
 
 func openFolder(p string) error { return exec.Command("/usr/bin/open", p).Start() }
+
+// launcherFolder is the folder that holds our app in the Finder. macOS runs an app that was just downloaded from a hidden
+// read-only copy, with nothing next to it. That copy is a mount, and the mount knows where the app really is.
+func launcherFolder() string {
+	exe, _ := os.Executable()
+	app, _, _ := strings.Cut(exe, ".app/Contents/MacOS/")
+	var fs unix.Statfs_t
+	if unix.Statfs(exe, &fs) == nil && unix.ByteSliceToString(fs.Fstypename[:]) == "nullfs" {
+		app = unix.ByteSliceToString(fs.Mntfromname[:])
+	}
+	return filepath.Dir(app)
+}
 
 func chooseFile() (string, error) {
 	const script = `POSIX path of (choose file with prompt "Choose FleshCraft-Files: the zip, or fleshcraft-files.json in the folder")`

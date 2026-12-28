@@ -18,6 +18,8 @@ type memStatusEx struct {
 	AvailVirtual, AvailExtendedVirtual                               uint64
 }
 
+func launcherFolder() string { exe, _ := os.Executable(); return filepath.Dir(exe) }
+
 func totalRAMMB() int {
 	var m memStatusEx
 	m.Length = uint32(unsafe.Sizeof(m))
