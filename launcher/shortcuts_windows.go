@@ -52,5 +52,16 @@ func makeShortcuts(l *launcher, lay layout) error {
 		os.Remove(old)
 		l.say("   Replaced the old MagicLives icon in " + desk)
 	}
-	return makeLnk(filepath.Join(desk, desktopIconName), lay.Starter, "--play", lay.Root, ico, "Play FleshCraft")
+	// made in our own folder first: Windows' script object cannot write to a Desktop whose path has letters from
+	// another alphabet, for example in the player's name
+	made := filepath.Join(lay.Root, desktopIconName)
+	defer os.Remove(made)
+	if err := makeLnk(made, lay.Starter, "--play", lay.Root, ico, "Play FleshCraft"); err != nil {
+		return err
+	}
+	b, err := os.ReadFile(made)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(desk, desktopIconName), b, 0o644)
 }
