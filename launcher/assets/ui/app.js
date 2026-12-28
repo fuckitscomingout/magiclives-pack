@@ -198,12 +198,12 @@ function live(dt) {
   v.pupil += ((feel.dive ? 1.15 : pupil * (1 - 0.8 * feel.flinch)) - v.pupil) * ease(feel.dive ? 9 : feel.flinch > 0.3 ? 14 : 4.5);
   v.rage += (w.rage - v.rage) * ease(3); if (feel.dive) v.eyeR *= 1 + dt * 0.55;
   v.lx += (mouse.x - v.lx) * ease(18); v.ly += (mouse.y - v.ly) * ease(18); v.lamp += ((mouse.seen ? 1 : 0) - v.lamp) * ease(5);
-  glow.moved = glow.x !== v.lx || glow.y !== v.ly || glow.lamp !== v.lamp; glow.x = v.lx; glow.y = v.ly; glow.lamp = v.lamp; v.band = glow.band = quiet ? -1e4 : (clock * 60) % 900 - 120 + v.wordY * 0.8;
+  glow.moved = glow.x !== v.lx || glow.y !== v.ly || glow.lamp !== v.lamp; glow.x = v.lx; glow.y = v.ly; glow.lamp = v.lamp; v.band = glow.band = quiet || !veil ? -1e4 : (clock * 60) % 900 - 120 + v.wordY * 0.8;
   // letters: they condense at the start; blood rises in FLESH when Play is touched, or with the loading; it drips from
   // CRAFT onto the big button, or into the vein while the game loads
   if (w.word) v.wordInk = Math.min(1, v.wordInk + (feel.woke > 0.35 ? dt / 0.9 : 0));
   const under = partOf.get($({ home: '#play', setup: '#setup-go', launching: '#launching-vein' }[screen] || '#play'));
-  if (w.word && under.oy !== undefined) { v.land = under.oy + (w.throat ? 4 : 2) - v.wordY - 93; if (v.wordInk > 0.9) for (const x of landings(v, clock, dt)) under.hit(x); }
+  if (w.word && under.oy !== undefined) { v.land = under.oy + (w.throat ? 4 : 2) - v.wordY - 93; if (veil && v.wordInk > 0.9) for (const x of landings(v, clock, dt)) under.hit(x); }
   blood += (bloodWant - blood) * ease(3); v.wordBlood += ((w.throat ? feel.progress : 0.62 * feel.eager) - v.wordBlood) * ease(w.throat ? 2.5 : 4);
   v.level += (1 - v.level) * ease(4);
   // the throat: faster and brighter the further the game has loaded
@@ -278,6 +278,7 @@ addEventListener('pointerdown', (e) => {
 });
 for (const b of $$('#options .rows button')) { b.addEventListener('pointerenter', () => hint(b.dataset.hint)); b.addEventListener('focus', () => { if (screen === 'options') hint(b.dataset.hint); }); }
 addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && 'fgpsu'.includes(e.key.toLowerCase()) || /^F[1-9]/.test(e.key) && !/^F(4|11)$/.test(e.key)) return e.preventDefault(); // a browser's own search, print and help
   if (e.key === 'Escape') return goBack();
   const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!step) return;
   const all = $$('.live button').filter((b) => !b.disabled && b.offsetParent), i = all.indexOf(document.activeElement);
