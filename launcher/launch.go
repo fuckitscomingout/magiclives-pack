@@ -78,6 +78,10 @@ func (l *launcher) play() error {
 		return errStopped
 	default:
 	}
+	if prism, _ := running(lay); prism {
+		l.say("Closing the Prism Launcher that is still open")
+		stopAll(lay) // after a crash it stays open to show its log, and would take our start over: then nobody could follow it
+	}
 	os.Remove(prismLog(lay))
 	earlier := firstLine(gameLog(lay))
 	if err := startPrism(lay, "-d", offlineDir(lay), "--launch", instanceName, "--offline", name); err != nil {

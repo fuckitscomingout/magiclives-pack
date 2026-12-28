@@ -561,6 +561,19 @@ func TestPlay(t *testing.T) {
 	if got, want := strings.TrimSpace(readText(filepath.Join(l.lay.Root, "args"))), "-d "+offlineDir(l.lay)+" --launch FleshCraft --offline Player_One"; got != want {
 		t.Errorf("Prism was started with\n%s\nwant\n%s", got, want)
 	}
+	stopAll(l.lay)
+	fakePrism(t, l, `sleep 60`)
+	startPrism(l.lay, "-d", offlineDir(l.lay))
+	left := processes(l.lay)
+	fakePrism(t, l, `echo '[newer] ModLauncher running: args; got version 4.6' > $G; sleep 1`)
+	if err, _ := runPlay(t, l); err != nil || len(left) != 1 {
+		t.Errorf("with a Prism left open by a crash (%v): %v", left, err)
+	}
+	for _, p := range processes(l.lay) {
+		if p.pid == left[0].pid {
+			t.Error("the Prism left open by a crash is still there")
+		}
+	}
 }
 
 func TestPlayStopsAndFails(t *testing.T) {
