@@ -24,7 +24,7 @@ func writeStarterApp(app string, lay layout) error {
 		return err
 	}
 	for name, b := range map[string][]byte{"FleshCraft.icns": iconICNS, "window.js": windowJS,
-		"missing.html": messagePage("The launcher is gone", "Open FleshCraft Launcher again to put it back.")} {
+		"missing.html": messagePage("The launcher is gone", "Open FleshCraft Launcher again. Then press Options and Desktop icon.")} {
 		os.WriteFile(filepath.Join(app, "Contents", "Resources", name), b, 0o644)
 	}
 	exec.Command("/usr/bin/touch", app).Run()
