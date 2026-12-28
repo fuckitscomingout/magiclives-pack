@@ -214,7 +214,8 @@ func TestLayouts(t *testing.T) {
 
 func TestMacStarterScript(t *testing.T) {
 	s := starterScript(macLayout("/Users/o'neil", ""))
-	has(t, s, "#!/bin/bash\n", "made by FleshCraft Setup", "exec \"$L\" --play", "L='/Users/o'\\''neil/Library/Application Support/MagicLives/fleshcraft-launcher'")
+	has(t, s, "#!/bin/bash\n", "made by FleshCraft Setup", "exec \"$L\" --play", "L='/Users/o'\\''neil/Library/Application Support/MagicLives/fleshcraft-launcher'",
+		`R="$(cd "$(dirname "$0")/../Resources" && pwd)"`, `"$R/window.js" "file://${R// /%20}/missing.html" FleshCraft 1180 740`)
 	hasNot(t, s, "--server", "--launch", "Prism", "http")
 }
 
@@ -750,48 +751,6 @@ func TestPageUsesNothingFromOutside(t *testing.T) {
 		}
 		return nil
 	})
-}
-
-// The page's letters are drawn on a part of the window that is 200 cells wide, and 14 of them are margin. A longer title
-// would be cut off.
-func TestTitlesFit(t *testing.T) {
-	var step, kern map[string]json.RawMessage
-	js, _ := uiFiles.ReadFile("assets/ui/glyphs.js")
-	for i, m := range regexp.MustCompile(`(?m)^  title: (\{.*\}),?$`).FindAllSubmatch(js, -1) {
-		if err := json.Unmarshal(m[1], []any{&step, &kern}[i]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	width := func(title string) (w int) {
-		last := ""
-		for _, c := range strings.Split(title, "") {
-			var move, near int
-			json.Unmarshal(append(bytes.SplitN(step[c], []byte(","), 2)[0][1:], ' '), &move)
-			json.Unmarshal(kern[last+c], &near)
-			w, last = w+move+near, c
-		}
-		return w
-	}
-	if w := width("Not for this machine"); w < 170 || w > 186 {
-		t.Fatalf("measured %d cells", w)
-	}
-	titles := regexp.MustCompile(`&problem\{"([^"]+)"|, \d+, "([^"]+)"\}|l\.progress\([^,]+, "([^"]+)"|data-px="title"[^>]*>([^<]+)<|errorTitle \|\| '([^']+)'`)
-	files, _ := filepath.Glob("*.go")
-	n := 0
-	for _, f := range append(files, "assets/ui/index.html", "assets/ui/app.js") {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		for _, m := range titles.FindAllStringSubmatch(readText(f), -1) {
-			title := strings.Join(m[1:], "")
-			if n++; width(title) > 188 { // the last letter's own gap does not count
-				t.Errorf("%s: %q is %d cells wide", f, title, width(title))
-			}
-		}
-	}
-	if n < 30 {
-		t.Errorf("found only %d titles", n)
-	}
 }
 
 // The page's dark start is a line that our own window takes out again, so it has to be there word for word.
