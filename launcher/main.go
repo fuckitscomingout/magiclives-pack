@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	launcherVersion = "1.2.0"
+	launcherVersion = "1.2.1"
 	instanceFolder  = "MagicLives" // folder name inside Prism's instances (kept from the first installs)
 	instanceName    = "FleshCraft" // name shown in Prism, and the folder name in the offline profile
 )

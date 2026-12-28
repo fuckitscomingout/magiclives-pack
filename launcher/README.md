@@ -74,6 +74,7 @@ For scripts and tests:
 | `launch.go` | start the game and follow the two logs for the loading bar |
 | `ui.go` | hands the page to our own window on 127.0.0.1; every request needs a secret made at start |
 | `window_*.go` | the window: WebView2 on Windows, WKWebView on macOS, a browser app window on Linux |
+| `message.go` | a message that has to work without the page, as one picture in the same look |
 | `nonetwork.go` | options that stop the browser engine from contacting anything by itself |
 
 **The offline profile** is a second Prism folder, `<install folder>/offline`. Its proxy is a dead end (`deadEnd` in
@@ -87,17 +88,28 @@ player's worlds.
 - `glsl.js` has the shared parts. `bayer8` is the fixed 8 by 8 threshold pattern; `ramp` uses it to pick one of two
   neighbouring colours for a cell. The pattern never moves, only the brightness under it does. That is why it reads as
   a dithered picture and not as noise.
-- `scene.js` draws the flesh, the eye, the letters and the throat. `veil.js` draws the four screen changes, one small
-  shader each. `pixel.js` draws titles, buttons and the loading vein.
-- `glyphs.js` holds the letters of titles and buttons as finished dot patterns, so they look the same on every system.
-  `tools/make-glyphs.py` makes it from the fonts in `tools/fonts`.
+- `scene.js` draws the flesh, the eye, the letters FLESH and CRAFT with their blood, and the throat. `veil.js` draws the
+  four screen changes, one small shader each. `pixel.js` draws everything that is written, the buttons and the loading
+  vein.
+- `glyphs.js` holds every letter as a finished pattern of dots, so text looks the same on every system.
+  `tools/make-glyphs.py` makes it from the fonts in `tools/fonts`: Redaction for titles, big numbers and the main button,
+  New Century Schoolbook Bold for sentences and Times Bold for small print. A letter that is not in the table, in a
+  folder's name for example, is cut to dots when it is needed (`letterOf` in `pixel.js`).
 - `plain.js` is the still version for a computer without WebGL2.
-- Motion can be full or calm (Options). Calm holds the eye still and fades from screen to screen. Until the player
-  chooses, it follows the system: calm when "Show animations in Windows" is off or "Reduce motion" is on on a Mac.
+- Motion can be full or calm (Options). Calm holds the eye and the blood still and fades from screen to screen. Until the
+  player chooses, it follows the system: calm when "Show animations in Windows" is off or "Reduce motion" is on on a Mac.
+
+**How to write something.** In `index.html`, give the element `data-px="text"`, `"small"` or `"title"`. `pixel.js` turns it
+into dots, and keeps the words for screen readers. Letters have three colours (`INK`), from white at the top to brown at
+the foot, and the dither pattern decides cell by cell between two neighbouring ones. The light that moves over FLESH
+CRAFT moves over them too (`glow`).
 
 ## Rules
 
 - No network code. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
+- No smooth text. The browser and the system would each draw letters in their own smooth way, so neither gets to write
+  anything: no fonts, no tooltips, no message boxes. `text_test.go` fails when one appears, or when a sentence is too long
+  for its place. Only the title bar and the window for choosing a file belong to the system.
 - Keep shaders cheap: a computer without a graphics card works through every branch for every cell.
 - The pack's own `README.md`, `MAC-GUIDE.md` and `README-hosting.txt` are part of the live pack. This folder is not
   (`.packwizignore`).
