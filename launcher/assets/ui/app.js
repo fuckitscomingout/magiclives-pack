@@ -152,8 +152,8 @@ async function show(name, how = 'blink') {
 async function finish() {
   if (leaving) return; leaving = true;
   feel.flood = 1; parts.get(screen)?.forEach((p) => p.appear(0)); await wait(900);
-  if (veil) await play(420, (k) => cover('dissolve', k));
-  send('quit');
+  if (veil) await Promise.race([play(420, (k) => cover('dissolve', k)), wait(1000)]); // behind the game's window nothing is drawn any more
+  await send('quit'); window.close(); // a browser that serves as our window stays open when the launcher ends
 }
 const cover = (kind, k, x, y) => scene.see(veil.show(kind, k, clock, x, y));
 // play runs one animation: step gets a number that goes from 0 to 1.
