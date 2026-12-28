@@ -216,20 +216,30 @@ void main(){
   paint(mat, lum, c, ring, bayer8(ivec2(floor(cell))));
 }`;
 
-const LETTERS = PAINT + `
 // Blood that hangs from the letters of CRAFT, grows heavy, lets go and falls. Per drip: x, full length, seconds per cycle, offset.
-const vec4 DRIPS[6] = vec4[6](vec4(30.5, 9.0, 11.0, 0.10), vec4(55.5, 17.0, 17.0, 0.62), vec4(84.5, 7.0, 9.0, 0.35),
-                              vec4(114.5, 12.0, 13.0, 0.80), vec4(131.5, 25.0, 21.0, 0.22), vec4(175.5, 10.0, 12.0, 0.50));
+const DRIPS = [[30.5, 9, 11, 0.10], [55.5, 17, 17, 0.62], [84.5, 7, 9, 0.35], [114.5, 12, 13, 0.80], [131.5, 25, 21, 0.22], [175.5, 10, 12, 0.50]];
+const FALL = 130; // cells per second, per second, halved
+
+const LETTERS = PAINT + `
+uniform vec2 uDrip;       // how long the drips get, and how far below the letters a drop lands
+uniform float uBand;      // where the slow band of light is
+const vec4 DRIPS[6] = vec4[6](${DRIPS.map((d) => `vec4(${d.map((v) => v.toFixed(2))})`)});
 float drips(vec2 p, float t){
   float tone = 0.0;
   for (int i = 0; i < 6; i++) {
-    vec4 d = DRIPS[i]; float x = abs(p.x - d.x); if (x > 3.0) continue;
-    float ph = fract(t / d.z + d.w);
+    vec4 d = DRIPS[i]; float x = abs(p.x - d.x), ph = fract(t / d.z + d.w); if (x > 9.0) continue;
+    d.y *= uDrip.x;
     float len = d.y * (ph < 0.8 ? mix(0.30, 1.0, smoothstep(0.0, 0.8, ph)) : mix(1.0, 0.30, smoothstep(0.80, 0.84, ph)));
     float bulb = 0.9 + 1.0 * smoothstep(0.2, 0.8, ph) * step(ph, 0.8);
     if (p.y < len && x < mix(1.6, 0.7, clamp(p.y / len, 0.0, 1.0))) tone = max(tone, 0.80 - 0.012 * p.y);
     if (length(vec2(x, (p.y - len) * 0.75)) < bulb) tone = max(tone, x < 0.6 && p.y < len ? 0.92 : 0.70);
-    if (ph > 0.8) { float k = (ph - 0.8) * d.z, y = d.y + 130.0 * k * k; if (length(vec2(x, (p.y - y) * 0.55)) < 1.5) tone = max(tone, 0.80 - y / 90.0); }
+    if (ph < 0.8) continue;
+    float k = (ph - 0.8) * d.z, y = d.y + ${FALL}.0 * k * k, s = k - sqrt((uDrip.y - d.y) / ${FALL}.0);
+    if (s < 0.0) { if (length(vec2(x, (p.y - y) * 0.55)) < 1.5) tone = max(tone, 0.80); }
+    else if (s < 0.5) for (int j = 0; j < 4; j++) { // it lands and throws four small ones up
+      vec2 to = vec2(d.x, uDrip.y) + vec2(float(j) * 13.0 - 21.0, float(j % 2) * 14.0 - 50.0) * s + vec2(0.0, ${FALL}.0 * s * s);
+      if (length(p - to) < 0.9 && p.y < uDrip.y) tone = max(tone, 0.80);
+    }
   }
   return tone;
 }
@@ -242,10 +252,10 @@ void main(){
   if (wp.y < uWordRect.w && texelFetch(uWord, ivec2(floor(wp)), 0).r > 0.5) {
     bool craft = wp.y > 53.0;
     float v = clamp((wp.y - (craft ? 57.0 : 14.0)) / 36.0, 0.0, 1.0);
-    float sheen = exp(-pow((wp.x + wp.y * 0.8 - mod(t * 60.0, 900.0) + 120.0) / 16.0, 2.0));
+    float sheen = exp(-pow((c.x + c.y * 0.8 - uBand) / 16.0, 2.0));
     if (craft) lum = 0.80 - 0.26 * v + 0.14 * lamp + 0.22 * sheen + 0.05 * uBeat;
     else {
-      mat = 1.0; lum = 1.02 - 0.42 * v * v + 0.10 * lamp + 0.15 * sheen;
+      mat = 1.0; lum = 1.02 - 0.50 * v + 0.16 * lamp + 0.34 * sheen;
       float surf = 1.0 - uWordBlood * 1.12 + 0.035 * sin(wp.x * 0.11 + t * 2.1) + 0.02 * sin(wp.x * 0.27 - t * 3.3);
       if ((v - surf) * 9.0 > th) { mat = 0.0; lum = 0.74 - 0.24 * v + 0.22 * exp(-max(v - surf, 0.0) * 16.0); }
     }
@@ -255,7 +265,7 @@ void main(){
     if (drip <= 0.0) discard;
     lum = drip * (0.80 + 0.25 * lamp);
   }
-  outColor = vec4(ramp(mat, lum * uLevel, th), 1.0);
+  outColor = vec4(mat > 0.5 ? ink(lum * uLevel, th) : ramp(0.0, lum * uLevel, th), 1.0);
 }`;
 
 // The page's own parts (type, buttons, the vein) come as a finished picture. The click ring bends them like the rest.
@@ -270,7 +280,19 @@ void main(){
 }`;
 
 const PLACE = ['uEye', 'uEyeR', 'uOpen', 'uBeat', 'uShock', 'uShocks', 'uTravel'];
-const LOOK = ['uGaze', 'uPupil', 'uRage', 'uLight', 'uCalm', 'uEnd', 'uLevel', 'uRelief', 'uWord', 'uWordRect', 'uWordInk', 'uWordBlood', 'uPage'];
+const LOOK = ['uGaze', 'uPupil', 'uRage', 'uLight', 'uCalm', 'uEnd', 'uLevel', 'uRelief', 'uWord', 'uWordRect', 'uWordInk', 'uWordBlood', 'uPage', 'uDrip', 'uBand'];
+
+// look is everything the page tells the scene: where the eye is, how it feels, and what the letters do.
+export const look = () => ({ eyeX: 0, eyeY: 0, eyeR: 100, gx: 0, gy: 0, open: 0, pupil: 0.3, beat: 0, rage: 0.3, lx: 0, ly: 0, lamp: 0, calm: 1, calmX: 0,
+  throat: 0, travel: 0, end: 0, level: 1, wordX: 0, wordY: 0, wordW: 1, wordH: 1, wordInk: 0, wordBlood: 0, drip: 1, land: 60, band: -1e4 });
+
+// landings lists the columns where a drop of blood has landed during the last dt seconds.
+export function landings(v, time, dt) {
+  return DRIPS.filter(([, len, every, from]) => {
+    const now = ((time / every + from) % 1 - 0.8) * every, lands = Math.sqrt((v.land - len * v.drip) / FALL);
+    return now >= lands && now - dt < lands;
+  }).map(([x]) => x + v.wordX);
+}
 
 export class Scene {
   constructor(canvas) {
@@ -282,8 +304,7 @@ export class Scene {
     this.word = texture(gl, 0); this.relief = target(gl, 1); this.sheet = texture(gl, 2); this.page = null;
     for (const n of ['reliefEye', 'flesh', 'eye', 'letters', 'page']) this.pass(n);
     this.shocks = []; this.every = 2; this.count = 0;
-    this.v = { eyeX: 0, eyeY: 0, eyeR: 100, gx: 0, gy: 0, open: 0, pupil: 0.3, beat: 0, rage: 0.3, lx: 0, ly: 0, lamp: 0, calm: 1, calmX: 0,
-      throat: 0, travel: 0, end: 0, level: 1, wordX: 0, wordY: 0, wordW: 1, wordH: 1, wordInk: 0, wordBlood: 0 };
+    this.v = look();
   }
   // pass compiles a layer's shader the first time it is needed.
   pass(name) {
@@ -320,6 +341,7 @@ export class Scene {
     gl.uniform2f(u.uGaze, v.gx, v.gy); gl.uniform1f(u.uPupil, v.pupil); gl.uniform1f(u.uRage, v.rage); gl.uniform3f(u.uLight, v.lx, v.ly, v.lamp);
     gl.uniform2f(u.uCalm, v.calm, v.calmX); gl.uniform1f(u.uEnd, v.end); gl.uniform1f(u.uLevel, v.level);
     gl.uniform4f(u.uWordRect, v.wordX, v.wordY, v.wordW, v.wordH); gl.uniform1f(u.uWordInk, v.wordInk); gl.uniform1f(u.uWordBlood, v.wordBlood);
+    gl.uniform2f(u.uDrip, v.drip, v.land); gl.uniform1f(u.uBand, v.band);
     gl.uniform1i(u.uWord, 0); gl.uniform1i(u.uRelief, 1); gl.uniform1i(u.uPage, 2);
     if (box) {
       const [x, y, w, h] = box, [a, b, c, d] = this.seen, l = Math.round(Math.max(x, a)), t = Math.round(Math.max(y, b));
@@ -344,6 +366,6 @@ export class Scene {
     }
     if (v.wordInk > 0) this.layer('letters', time, [v.wordX - push, v.wordY - push, v.wordW + 2 * push, v.wordH + 62]);
     if (this.page) this.lay();
-    if (this.page) this.layer('page', time, [0, 0, this.pageW + push, this.h]);
+    if (this.page) { this.layer('page', time, [0, 0, this.pageW + push, this.h]); this.layer('page', time, [this.pageW + push, this.h - 32, this.w, 32]); }
   }
 }

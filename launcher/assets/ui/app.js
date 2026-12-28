@@ -1,10 +1,10 @@
 // The launcher's page. It asks the launcher program (on this computer) what is going on a few times a second, shows
 // the matching screen, and sends button presses back. It never talks to anything else.
 
-import { Scene } from './scene.js';
+import { Scene, landings } from './scene.js';
 import { Veil } from './veil.js';
 import { Plain } from './plain.js';
-import { grid, page, measureGrid, smooth, PixelText, PixelButton, Vein, DotFade } from './pixel.js';
+import { grid, page, glow, INK, TYPE, measureGrid, smooth, PixelText, PixelButton, Vein } from './pixel.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const token = new URLSearchParams(location.search).get('t') || '';
@@ -14,12 +14,12 @@ const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
 // ---- where the eye is and how it feels on every screen. x, y and size are fractions of the window -------------------
 const VIEWS = {
-  home: { x: 0.715, y: 0.46, r: 0.31, open: 1, pupil: 0.32, word: 1, rage: 0.35 },
+  home: { x: 0.715, y: 0.46, r: 0.31, open: 1, pupil: 0.32, word: 1, rage: 0.35, fed: 1 },
   setup: { x: 0.715, y: 0.46, r: 0.31, open: 0, pupil: 0.3, word: 1, rage: 0.3 },
   memory: { x: 0.755, y: 0.50, r: 0.33, open: 0.92, pupil: 0.3, word: 0, rage: 0.3 },
   options: { x: 0.80, y: 0.40, r: 0.30, open: 0.50, pupil: 0.35, word: 0, rage: 0.4 },
   working: { x: 0.735, y: 0.48, r: 0.33, open: 0, pupil: 0.25, word: 0, rage: 0.2 },
-  launching: { x: 0.66, y: 0.47, r: 0.31, open: 1, pupil: 0.3, word: 1, rage: 0.4, throat: 1 },
+  launching: { x: 0.66, y: 0.47, r: 0.31, open: 1, pupil: 0.3, word: 1, rage: 0.4, throat: 1, fed: 1 },
   signin: { x: 0.755, y: 0.46, r: 0.32, open: 0.42, pupil: 0.45, word: 0, rage: 0.3 },
   error: { x: 0.735, y: 0.46, r: 0.33, open: 0.86, pupil: 0.06, word: 0, rage: 1, up: 1 },
 };
@@ -33,20 +33,19 @@ const mouse = { x: 0, y: 0, seen: false, at: 0 };
 function build() {
   for (const s of $$('.screen')) {
     const list = [];
-    for (const el of $$('[data-px], [data-fade], [data-vein]', s)) list.push(make(el));
+    for (const el of $$('[data-px], [data-vein]', s)) list.push(make(el));
     parts.set(s.id, list);
   }
 }
 function make(el) {
-  const kind = el.dataset.px; let p;
-  if (el.dataset.vein) p = new Vein(el, +el.dataset.vein);
-  else if (kind === 'title' || kind === 'huge') p = new PixelText(el, kind, kind === 'huge' ? { fade: 0.42, ...(el.id === 'working-big' && { blood: () => blood, quick: 0.09 }) } : {});
-  else if (kind) p = new PixelButton(el, { kind, type: kind === 'slab' ? 'play' : 'label', w: { slab: 179, row: 179 }[kind], h: { slab: 34, row: 17 }[kind], onPress: ring });
-  else p = new DotFade(el);
+  const { px: kind, vein, ink, wide = kind === 'title' ? 188 : 179, most, rows } = el.dataset; let p;
+  if (vein) p = new Vein(el, +vein);
+  else if (TYPE[kind]) p = new PixelText(el, { type: kind, ink, wide: +wide, most: +most || undefined, rows: +rows, ...(el.id === 'working-big' && { blood: () => blood, quick: 0.09 }) });
+  else p = new PixelButton(el, { kind, type: kind === 'slab' ? 'play' : 'text', w: { slab: 179, row: 179 }[kind], h: { slab: 34, row: 17 }[kind], onPress: ring });
   partOf.set(el, p); return p;
 }
 const part = (id) => partOf.get(typeof id === 'string' ? $(id) : id);
-const text = (id, v) => { const el = $(id), p = partOf.get(el); if (p?.set) p.set(v); else if (el.textContent !== v) el.textContent = v; };
+const text = (id, v) => part(id).set(v);
 function ring(x, y, kind) { scene.shock(x / grid.c, y / grid.c, kind === 'slab' ? 1 : 0.55); feel.flinch = kind === 'slab' ? 0.5 : 1; }
 
 // ---- talking to the launcher program --------------------------------------------------------------------------------
@@ -65,7 +64,7 @@ async function poll() {
 const GB = (mb) => Math.round(mb / 1024);
 function take(s) {
   const first = !state; state = s;
-  if (first) { chips(); $$('.version').forEach((v) => { v.textContent = `Version ${s.version}`; }); }
+  if (first) { chips(); $$('.version').forEach((v) => part(v).set(`Version ${s.version}`)); }
   const ram = s.ram.chosen || s.ram.auto, auto = !s.ram.chosen;
   part('#home-memory').set(`Memory ${GB(ram)} GB`); part('#setup-memory').set(`Memory ${GB(ram)} GB`);
   text('#memory-big', `${GB(ram)} GB`);
@@ -76,20 +75,20 @@ function take(s) {
   row('signin', s.account || 'Sign in', !s.installed); row('copy', copied > performance.now() ? 'Copied' : 'Copy');
   const kit = s.kit;
   text('#setup-lead', kit ? 'It is already on this computer.' : s.locked ? 'The game files are locked.' : 'The game files are missing.');
-  text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}. Nothing is downloaded.`
-    : s.locked ? 'The launcher may not read them here. Move it and FleshCraft-Files into a new folder in your home folder.'
+  text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}.`
+    : s.locked ? 'Move them and this launcher into a new folder in your home folder.'
     : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
   part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit;
-  text('#signin-text', s.needs === 'game'
-    ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. This button opens Prism. Sign in there with your Microsoft account and press Launch once, so Prism can fetch Minecraft. After that, FleshCraft plays without the internet.'
-    : 'FleshCraft plays offline, but Minecraft needs to see once that you own it. This button opens Prism. Add your Microsoft account there, and this screen moves on by itself.');
-  say('#signin-note', s.note || '');
+  part('#signin-text').ink = INK[s.note ? 'blood' : 'bone'];
+  text('#signin-text', s.note || (s.needs === 'game'
+    ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. This button opens Prism. Sign in there with your Microsoft account and press Launch once, so Prism can fetch Minecraft.'
+    : 'FleshCraft plays offline, but Minecraft needs to see once that you own it. This button opens Prism. Add your Microsoft account there, and this screen moves on by itself.'));
   const j = s.job || {};
   if (s.phase === 'working') {
     text('#working-big', `${Math.floor(j.percent || 0)}%`); text('#working-status', j.status || ''); text('#working-detail', j.detail || '');
     part('#working-vein').want = bloodWant = (j.percent || 0) / 100; feel.progress = bloodWant;
   } else if (s.phase === 'launching' || s.phase === 'playing') {
-    text('#launching-status', j.status || 'Waking it up'); text('#launching-detail', j.detail || '');
+    text('#launching-status', j.status || 'Waking it up'); text('#launching-ask', j.ask || ''); text('#launching-detail', j.detail || '');
     if (feel.step !== j.percent) { feel.step = j.percent; feel.since = clock; } // between two real steps it creeps on a little, so a long step does not look stuck
     feel.progress = Math.min(1, (j.percent || 0) / 100 + (j.percent < 100 ? 0.07 * (1 - Math.exp((feel.since - clock) / 6)) : 0));
     part('#launching-vein').want = bloodWant = feel.progress; $('#launching-stop').hidden = s.phase !== 'playing' && !s.canStop;
@@ -165,10 +164,11 @@ let running = null;
 // ---- the eye --------------------------------------------------------------------------------------------------------
 const feel = { flinch: 0, memory: 0.5, progress: 0, dive: 0, flood: 0, eager: 0, heart: 0, beat: 0, blink: 1, blinkAt: 3, lookAt: 0, gx: 0, gy: 0, wx: 0, wy: 0, woke: 0 };
 let clock = 0;
+const land = { y: 143, gap: 40 };
 function settle(first) {
   const v = scene.v, w = VIEWS[screen];
   v.eyeX = grid.w * w.x; v.eyeY = grid.h * w.y; v.eyeR = grid.w * w.r; v.throat = w.throat || 0; v.wordInk = w.word ? (first ? 0 : 1) : 0; v.calmX = Math.min(grid.w * 0.47, 200);
-  v.wordX = 0; v.wordY = grid.short ? -4 : 2;
+  v.wordX = 0; v.wordY = w.fed ? Math.round(land.y - land.gap - 94) : grid.short ? -4 : -2; v.drip = w.fed ? 1 : 0.4;
   v.calm = w.throat ? 0.85 : 1; if (first) { v.open = 0; v.level = 0; }
   if (w.throat) { v.travel = 0; v.end = 0; }
 }
@@ -198,8 +198,12 @@ function live(dt) {
   v.pupil += ((feel.dive ? 1.15 : pupil * (1 - 0.8 * feel.flinch)) - v.pupil) * ease(feel.dive ? 9 : feel.flinch > 0.3 ? 14 : 4.5);
   v.rage += (w.rage - v.rage) * ease(3); if (feel.dive) v.eyeR *= 1 + dt * 0.55;
   v.lx += (mouse.x - v.lx) * ease(18); v.ly += (mouse.y - v.ly) * ease(18); v.lamp += ((mouse.seen ? 1 : 0) - v.lamp) * ease(5);
-  // letters: they condense at the start; blood rises in FLESH when Play is touched, or with the loading
+  glow.moved = glow.x !== v.lx || glow.y !== v.ly || glow.lamp !== v.lamp; glow.x = v.lx; glow.y = v.ly; glow.lamp = v.lamp; v.band = glow.band = quiet ? -1e4 : (clock * 60) % 900 - 120 + v.wordY * 0.8;
+  // letters: they condense at the start; blood rises in FLESH when Play is touched, or with the loading; it drips from
+  // CRAFT onto the big button, or into the vein while the game loads
   if (w.word) v.wordInk = Math.min(1, v.wordInk + (feel.woke > 0.35 ? dt / 0.9 : 0));
+  const under = partOf.get($({ home: '#play', setup: '#setup-go', launching: '#launching-vein' }[screen] || '#play'));
+  if (w.word && under.oy !== undefined) { v.land = under.oy + (w.throat ? 4 : 2) - v.wordY - 93; if (v.wordInk > 0.9) for (const x of landings(v, clock, dt)) under.hit(x); }
   blood += (bloodWant - blood) * ease(3); v.wordBlood += ((w.throat ? feel.progress : 0.62 * feel.eager) - v.wordBlood) * ease(w.throat ? 2.5 : 4);
   v.level += (1 - v.level) * ease(4);
   // the throat: faster and brighter the further the game has loaded
@@ -236,9 +240,12 @@ function place() {
 }
 function resize() {
   measureGrid();
+  const rows = Math.floor(innerHeight / grid.c), foot = grid.short ? 18 : 22; land.gap = Math.round(clamp((rows - 172) * 0.55, 24, 44)); land.y = Math.round((rows - foot - 140 - land.gap) / 2) + 80 + land.gap;
+  document.documentElement.style.setProperty('--land', land.y);
+  for (const f of $$('.foot')) { const [a, b] = [...f.children].map((e) => partOf.get(e)); a.within(Math.floor(innerWidth / grid.c) - 28 - (b ? 80 : 0)); }
   page.size(grid.w, grid.h); scene.page = page; scene.pageW = Math.min(grid.w, 200);
   for (const k of [scene, veil]) if (k) { k.canvas.style.width = grid.w * grid.c + 'px'; k.canvas.style.height = grid.h * grid.c + 'px'; k.resize(grid.w, grid.h); }
-  if (screen) { const ink = scene.v.wordInk; settle(); scene.v.wordInk = ink; place(); parts.get(screen).forEach((p) => { p.dirty = true; p.idle = 0; p.last = -1; if (p instanceof DotFade) p.v = p.want - 0.001; }); }
+  if (screen) { const ink = scene.v.wordInk; settle(); scene.v.wordInk = ink; place(); parts.get(screen).forEach((p) => { p.dirty = true; p.idle = 0; }); }
 }
 
 // ---- input ----------------------------------------------------------------------------------------------------------
@@ -249,13 +256,7 @@ async function act(name) {
   if (r.state) take(r.state);
   else if (screen === 'options') hint(name === 'copy' ? 'Copying did not work.' : 'That did not work. Details copies the reason.');
 }
-// say changes a line of text: the old words dissolve, then the new ones appear.
-function say(id, v) {
-  const el = $(id), p = partOf.get(el); if (el.dataset.now === v) return;
-  el.dataset.now = v; clearTimeout(el.later); p.appear(0);
-  el.later = setTimeout(() => { el.textContent = v; place(); if (v) p.appear(1); }, el.textContent ? 180 : 0);
-}
-const hint = (v) => say('#options-hint', v);
+const hint = (v) => text('#options-hint', v);
 function goBack() {
   if (state?.phase === 'launching') { if (state.canStop) act('stop'); } // also while the screen is still changing
   else if (screen === 'memory' || screen === 'options') show(back);
@@ -289,7 +290,6 @@ addEventListener('resize', resize);
 // ---- start ----------------------------------------------------------------------------------------------------------
 async function start() {
   measureGrid();
-  await Promise.all(['18px Redaction', 'italic 24px Redaction'].map((f) => document.fonts.load(f)));
   build();
   try {
     scene = new Scene($('#scene')); veil = new Veil($('#veil'));

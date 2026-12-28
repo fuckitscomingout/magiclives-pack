@@ -1,10 +1,11 @@
 // The fallback for computers whose browser engine has no WebGL2: the same page and letters on a still, dark background.
 // It takes the same instructions as Scene and ignores the ones about the eye.
 
-import { bayer } from './pixel.js';
+import { bayer, pick, inked, FLESH, INK } from './pixel.js';
+import { look } from './scene.js';
 
 export class Plain {
-  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false }); this.v = {}; this.every = 9; this.page = null; this.word = null; }
+  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false }); this.v = look(); this.every = 9; this.page = null; this.word = null; }
   async load(src) {
     const im = new Image(); im.src = src; await im.decode();
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
@@ -21,9 +22,11 @@ export class Plain {
     this.last = '';
   }
   draw() {
-    const { page: p, px, w, h, word, v } = this, key = [p.from, p.to, v.wordInk > 0].join(); if (p.to <= p.from && key === this.last) return;
+    const { page: p, px, w, h, word, v } = this, key = [v.wordInk > 0, v.wordY].join(); if (p.to <= p.from && key === this.last) return;
     this.last = key; px.set(this.back);
-    if (v.wordInk > 0) for (let y = Math.max(0, -v.wordY); y < word.h; y++) for (let x = 0; x < word.w; x++) if (word.d[(y * word.w + x) * 4] > 127) px[(y + v.wordY) * w + x] = y > 53 ? 0xff1e15b9 | 0 : 0xffc6dced | 0;
+    if (v.wordInk > 0) for (let y = Math.max(0, -v.wordY); y < word.h; y++) for (let x = 0; x < word.w; x++) if (word.d[(y * word.w + x) * 4] > 127) {
+      const th = bayer(x, y + v.wordY); px[(y + v.wordY) * w + x] = y > 53 ? pick(FLESH, 0.80 - 0.26 * (y - 57) / 36, th) : inked(INK.bone, (y - 14) / 36, th);
+    }
     for (let i = 0; i < px.length; i++) if (p.px[i]) px[i] = p.px[i];
     this.ctx.putImageData(this.img, 0, 0); p.clean();
   }

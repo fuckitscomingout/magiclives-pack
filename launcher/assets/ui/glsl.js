@@ -39,6 +39,11 @@ vec3 ramp(float mat, float lum, float th){
   vec3 b = k < 0.5 ? vec3(0.145,0.020,0.043) : k < 1.5 ? vec3(0.478,0.133,0.129) : k < 2.5 ? vec3(0.773,0.573,0.463) : k < 3.5 ? vec3(0.929,0.867,0.776) : vec3(1.0,0.988,0.957);
   return mat < 0.5 ? f : b;
 }
+// ink is how everything written is coloured: raw, tan and white, far enough apart that the dots show in every letter.
+vec3 ink(float lum, float th){
+  float v = clamp(lum, 0.0, 0.999) * 2.0, k = floor(v) + (fract(v) > th ? 1.0 : 0.0);
+  return k < 0.5 ? vec3(0.478,0.133,0.129) : k < 1.5 ? vec3(0.773,0.573,0.463) : vec3(1.0,0.988,0.957);
+}
 float dome(float f){ f = 2.0 * f - 1.0; return sqrt(max(1.0 - f * f, 0.0)); }
 
 // A height between 0 and 4 stored in two 8-bit channels, so it survives in an ordinary texture.
