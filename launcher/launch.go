@@ -47,7 +47,7 @@ func (l *launcher) play() error {
 	stop := l.stop
 	l.mu.Unlock()
 	defer func() { l.mu.Lock(); l.stop = nil; l.mu.Unlock() }()
-	l.progress(3, "Waking it up", "Everything it needs is on this computer")
+	l.progress(3, "Waking it up", "")
 	if _, game := running(lay); game {
 		return &problem{"It is already open", "FleshCraft is running. Look for its window, or close it and try again."}
 	}
@@ -135,7 +135,9 @@ func (l *launcher) play() error {
 			return nil
 		case !game && time.Since(moved) > quietTimeout && !asked:
 			asked = true
-			l.progress(marks[max(next-1, 0)].percent, "Prism has a question", "Look for the Prism Launcher window")
+			l.mu.Lock()
+			l.job.Status, l.job.Ask = "Prism has a question", "Look for the Prism Launcher window"
+			l.mu.Unlock()
 			showPrism(lay)
 		}
 	}

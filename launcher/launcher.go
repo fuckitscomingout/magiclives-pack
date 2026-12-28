@@ -25,6 +25,7 @@ type job struct {
 	Percent float64 `json:"percent"`
 	Status  string  `json:"status"`
 	Detail  string  `json:"detail"`
+	Ask     string  `json:"ask"` // what the player should do now
 }
 
 // problem is an error with a short heading, both written for the player.
@@ -319,7 +320,7 @@ func friendly(name string, err error) problem {
 	case has("permission denied", "read-only"):
 		p.text = "This computer would not let the launcher write to its folder. Check that " + getLayout().Root + " is not read-only, then try again."
 	default:
-		p.text = "Something got in the way: " + err.Error() + ". Try again. If it keeps happening, copy the details and send them to Idir."
+		p.text = "Something got in the way. Try again. If it keeps happening, copy the details and send them to Idir. The computer said: " + err.Error()
 	}
 	return p
 }
