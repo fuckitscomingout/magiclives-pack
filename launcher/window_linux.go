@@ -20,7 +20,7 @@ func openWindow(u *ui) {
 			continue
 		}
 		args := append([]string{"--app=" + u.url, "--user-data-dir=" + dir, "--class=FleshCraft", "--ozone-platform-hint=auto",
-			fmt.Sprintf("--window-size=%d,%d", windowW, windowH)}, engineFlags...)
+			fmt.Sprintf("--window-size=%d,%d", windowW, windowH)}, browserFlags...)
 		args = append(args, strings.Fields(os.Getenv("ML_BROWSER_FLAGS"))...) // for tests on computers without a graphics card
 		cmd := exec.Command(exe, args...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

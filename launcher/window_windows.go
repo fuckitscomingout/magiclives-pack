@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -144,6 +145,15 @@ func windowProc(hwnd, msg, w, l uintptr) uintptr {
 	return call(user32, "DefWindowProcW", hwnd, msg, w, l)
 }
 
+// middle fits a window onto the screen: in the middle, and smaller when the screen is small.
+func middle(w, h int32) (x, y, fitW, fitH int32) {
+	area := rect{0, 0, 1280, 720}
+	call(user32, "SystemParametersInfoW", 0x30, 0, uintptr(unsafe.Pointer(&area)), 0) // the screen without the taskbar
+	sw, sh := area.Right-area.Left, area.Bottom-area.Top
+	w, h = min(w, sw*94/100), min(h, sh) // a small screen gives all its height
+	return area.Left + (sw-w)/2, area.Top + (sh-h)/2, w, h
+}
+
 // makeWindow creates the window, still hidden: the right size for the screen's scale, in the middle, dark all over.
 func makeWindow() uintptr {
 	var inst windows.Handle
@@ -156,16 +166,13 @@ func makeWindow() uintptr {
 	call(user32, "RegisterClassExW", uintptr(unsafe.Pointer(&wc)))
 
 	dpi := int32(max(call(user32, "GetDpiForSystem"), 96))
-	area := rect{0, 0, 1280, 720}
-	call(user32, "SystemParametersInfoW", 0x30, 0, uintptr(unsafe.Pointer(&area)), 0) // the screen without the taskbar
 	size := rect{0, 0, windowW * dpi / 96, windowH * dpi / 96}
 	if call(user32, "AdjustWindowRectExForDpi", uintptr(unsafe.Pointer(&size)), overlappedWindow, 0, 0, uintptr(dpi)) == 0 {
 		call(user32, "AdjustWindowRectEx", uintptr(unsafe.Pointer(&size)), overlappedWindow, 0, 0)
 	}
-	sw, sh := area.Right-area.Left, area.Bottom-area.Top
-	w, h := min(size.Right-size.Left, sw*94/100), min(size.Bottom-size.Top, sh) // a small screen gives all its height
+	x, y, w, h := middle(size.Right-size.Left, size.Bottom-size.Top)
 	hwnd := call(user32, "CreateWindowExW", 0, text(windowClassName), text(windowTitle), overlappedWindow,
-		uintptr(area.Left+(sw-w)/2), uintptr(area.Top+(sh-h)/2), uintptr(w), uintptr(h), 0, 0, uintptr(inst), 0)
+		uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0, uintptr(inst), 0)
 	for _, a := range [][2]uint32{{20, 1}, {35, background}, {34, background}, {36, 0xB9C9DA}} { // dark title bar; Windows 11 also takes its colours
 		call(dwmapi, "DwmSetWindowAttribute", hwnd, uintptr(a[0]), uintptr(unsafe.Pointer(&a[1])), 4)
 	}
@@ -243,13 +250,16 @@ func showWebView(u *ui) bool {
 
 // openInBrowser is for Windows without WebView2: an Edge window without the browser's bars, or the normal browser.
 func openInBrowser(u *ui) {
+	dpi := int32(max(call(user32, "GetDpiForSystem"), 96))
+	x, y, w, h := middle(windowW*dpi/96, windowH*dpi/96)
+	place := fmt.Sprintf("--window-position=%d,%d --window-size=%d,%d", x*96/dpi, y*96/dpi, w*96/dpi, h*96/dpi) // Edge counts without the scale
 	for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
 		exe := filepath.Join(base, "Microsoft", "Edge", "Application", "msedge.exe")
 		if base == "" || !fileExists(exe) {
 			continue
 		}
-		cmd := exec.Command(exe, append([]string{"--app=" + u.url, fmt.Sprintf("--window-size=%d,%d", windowW, windowH),
-			"--user-data-dir=" + filepath.Join(u.l.lay.Root, "window", "edge")}, engineFlags...)...)
+		cmd := exec.Command(exe, slices.Concat(strings.Fields(place), browserFlags,
+			[]string{"--app=" + u.url, "--user-data-dir=" + filepath.Join(u.l.lay.Root, "window", "edge")})...)
 		if cmd.Start() == nil {
 			go u.watch()
 			<-u.quit
