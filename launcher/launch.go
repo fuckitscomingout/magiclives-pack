@@ -79,7 +79,7 @@ func (l *launcher) play() error {
 	default:
 	}
 	if prism, _ := running(lay); prism {
-		l.say("Closing the Prism Launcher that is still open")
+		l.say("Closing the Prism Launcher that the last start left open")
 		stopAll(lay) // after a crash it stays open to show its log, and would take our start over: then nobody could follow it
 	}
 	os.Remove(prismLog(lay))

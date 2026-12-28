@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -562,16 +563,24 @@ func TestPlay(t *testing.T) {
 		t.Errorf("Prism was started with\n%s\nwant\n%s", got, want)
 	}
 	stopAll(l.lay)
-	fakePrism(t, l, `sleep 60`)
+	// a crash left its Prism open; the player has another one open, with another Minecraft in it
+	fakePrism(t, l, `[ "$2" = "`+l.lay.Data+`" ] && bash -c 'sleep 60; true' -Djava.library.path=$2/instances/Other/natives `+l.lay.PrismDir+`/jars/NewLaunch.jar; sleep 60`)
 	startPrism(l.lay, "-d", offlineDir(l.lay))
-	left := processes(l.lay)
+	startPrism(l.lay, "-d", l.lay.Data)
+	time.Sleep(time.Second)
+	before := processes(l.lay)
 	fakePrism(t, l, `echo '[newer] ModLauncher running: args; got version 4.6' > $G; sleep 1`)
-	if err, _ := runPlay(t, l); err != nil || len(left) != 1 {
-		t.Errorf("with a Prism left open by a crash (%v): %v", left, err)
+	if err, _ := runPlay(t, l); err != nil || len(before) != 3 {
+		t.Errorf("with a Prism left open by a crash (%v): %v", before, err)
 	}
-	for _, p := range processes(l.lay) {
-		if p.pid == left[0].pid {
-			t.Error("the Prism left open by a crash is still there")
+	stopAll(l.lay)
+	after := processes(l.lay)
+	for _, p := range before {
+		if slices.Contains(after, p) == p.ours {
+			t.Errorf("a leftover has to go, what the player opened has to stay: had %v, now %v", before, after)
+		}
+		if h, err := os.FindProcess(p.pid); err == nil {
+			h.Kill()
 		}
 	}
 }

@@ -24,9 +24,9 @@ func processes(lay layout) (list []process) {
 	out, _ := exec.Command("/bin/ps", "-axww", "-o", "pid=,command=").Output()
 	for _, l := range strings.Split(string(out), "\n") {
 		id, line, _ := strings.Cut(strings.TrimSpace(l), " ")
-		if ours, game := ofFleshCraft(lay, line); ours && !strings.HasPrefix(line, "/usr/bin/open") {
-			pid, _ := strconv.Atoi(id)
-			list = append(list, process{pid, game})
+		pid, _ := strconv.Atoi(id)
+		if p, ok := fromLine(lay, pid, line); ok && !strings.HasPrefix(line, "/usr/bin/open") {
+			list = append(list, p)
 		}
 	}
 	return list
@@ -46,7 +46,7 @@ func javaBox(layout) bool { return false } // only on Windows
 // showPrism brings Prism's windows to the front.
 func showPrism(lay layout) {
 	for _, p := range processes(lay) {
-		if !p.game {
+		if p.ours && !p.game {
 			exec.Command("/usr/bin/osascript", "-l", "JavaScript", "-e", fmt.Sprintf(
 				"ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(%d).activateWithOptions(3)", p.pid)).Run()
 		}

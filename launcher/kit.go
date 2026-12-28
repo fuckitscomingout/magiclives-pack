@@ -226,7 +226,7 @@ func (l *launcher) install() error {
 		}
 		k = found
 	}
-	if prism, game := running(lay); prism || game {
+	if len(processes(lay)) > 0 {
 		return &problem{"FleshCraft is open", "Close Minecraft and Prism Launcher first, then try again."}
 	}
 	files, done, err := k.open()

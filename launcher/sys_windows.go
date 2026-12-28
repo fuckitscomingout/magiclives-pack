@@ -44,6 +44,7 @@ func processes(lay layout) (list []process) {
 	var pe windows.ProcessEntry32
 	pe.Size = uint32(unsafe.Sizeof(pe))
 	folder, java := strings.ToLower(filepath.Clean(lay.PrismDir))+`\`, strings.ToLower(filepath.Clean(findJava(lay)))
+	ours, parents := map[int]bool{}, []int{}
 	for err = windows.Process32First(snap, &pe); err == nil; err = windows.Process32Next(snap, &pe) {
 		name := strings.ToLower(windows.UTF16ToString(pe.ExeFile[:]))
 		if name != "prismlauncher.exe" && name != "javaw.exe" && name != "java.exe" {
@@ -56,12 +57,31 @@ func processes(lay layout) (list []process) {
 		buf := make([]uint16, windows.MAX_LONG_PATH)
 		n := uint32(len(buf))
 		e = windows.QueryFullProcessImageName(h, 0, &buf[0], &n)
+		line := commandLine(h)
 		windows.CloseHandle(h)
 		if at := strings.ToLower(windows.UTF16ToString(buf[:n])); e == nil && (strings.HasPrefix(at, folder) || at == java) {
-			list = append(list, process{int(pe.ProcessID), name != "prismlauncher.exe"})
+			p := process{int(pe.ProcessID), name != "prismlauncher.exe", isOurs(lay, line) || line == ""}
+			list, parents, ours[p.pid] = append(list, p), append(parents, int(pe.ParentProcessID)), p.ours
 		}
 	}
+	for i := range list { // Java gets the folder in a short form when its name has unusual letters; then its parent tells
+		list[i].ours = list[i].ours || list[i].game && ours[parents[i]]
+	}
 	return list
+}
+
+// commandLine asks Windows how a program was started.
+func commandLine(h windows.Handle) string {
+	var n uint32
+	windows.NtQueryInformationProcess(h, windows.ProcessCommandLineInformation, nil, 0, &n) // only how long it is
+	if n == 0 {
+		return ""
+	}
+	buf := make([]byte, n)
+	if windows.NtQueryInformationProcess(h, windows.ProcessCommandLineInformation, unsafe.Pointer(&buf[0]), n, &n) != nil {
+		return ""
+	}
+	return (*windows.NTUnicodeString)(unsafe.Pointer(&buf[0])).String()
 }
 
 // startPrism starts Prism. When it only starts the game, its first window stays small in the taskbar: that is always
@@ -92,7 +112,7 @@ func startPrism(lay layout, args ...string) error {
 func openWindows(lay layout, game bool, kind string) (list []uintptr) {
 	ours := map[uint32]bool{}
 	for _, p := range processes(lay) {
-		ours[uint32(p.pid)] = p.game == game
+		ours[uint32(p.pid)] = p.ours && p.game == game
 	}
 	var class *uint16
 	if kind != "" {

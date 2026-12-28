@@ -24,11 +24,10 @@ func totalRAMMB() int {
 // processes lists our own Prism and the game it started, by the paths in their command lines.
 func processes(lay layout) (list []process) {
 	all, _ := filepath.Glob("/proc/[0-9]*/cmdline")
-	for _, p := range all {
-		line := strings.ReplaceAll(readText(p), "\x00", " ")
-		if ours, game := ofFleshCraft(lay, line); ours {
-			pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(p)))
-			list = append(list, process{pid, game})
+	for _, f := range all {
+		pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(f)))
+		if p, ok := fromLine(lay, pid, strings.ReplaceAll(readText(f), "\x00", " ")); ok {
+			list = append(list, p)
 		}
 	}
 	return list
