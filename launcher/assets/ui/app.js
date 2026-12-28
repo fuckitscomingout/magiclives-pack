@@ -243,7 +243,7 @@ function resize() {
   measureGrid();
   const rows = Math.floor(innerHeight / grid.c), foot = grid.short ? 18 : 22; land.gap = Math.round(clamp((rows - 172) * 0.55, 24, 44)); land.y = Math.round((rows - foot - 140 - land.gap) / 2) + 80 + land.gap;
   document.documentElement.style.setProperty('--land', land.y);
-  for (const f of $$('.foot')) { const [a, b] = [...f.children].map((e) => partOf.get(e)); a.within(Math.floor(innerWidth / grid.c) - 28 - (b ? 70 : 0)); }
+  for (const f of $$('.foot')) { const [a, b] = [...f.children].map((e) => partOf.get(e)); a.within(Math.floor(innerWidth / grid.c) - 28 - (b ? 68 : 0)); }
   page.size(grid.w, grid.h); scene.page = page; scene.pageW = Math.min(grid.w, 200);
   for (const k of [scene, veil]) if (k) { k.canvas.style.width = grid.w * grid.c + 'px'; k.canvas.style.height = grid.h * grid.c + 'px'; k.resize(grid.w, grid.h); }
   if (screen) { const ink = scene.v.wordInk; settle(); scene.v.wordInk = ink; place(); parts.get(screen).forEach((p) => { p.dirty = true; p.idle = 0; }); }

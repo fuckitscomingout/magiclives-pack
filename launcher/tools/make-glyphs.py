@@ -27,7 +27,15 @@ FONTS = [
 ]
 THICKER = {"title"}  # its strokes are one cell wide, too thin to show a pattern of dots: they are made two cells wide
 SPACE = {"text": 4, "small": 4}  # the gap between words, where the font's own is too small for the launcher's size
+CLEARER = {"small": {  # drawn again, because at this size the font's own f looks like a t, and its u like a v
+    "f": (4, 0, 7, [".###", "##.#", "###.", "##..", "##..", "##..", "###."]),
+    "u": (6, 0, 5, ["###.##", ".##.##", ".##.##", ".##.##", "..##.#"]),
+}}
 ARROW = 11, 0, 7, ["...##....", "..##.....", ".##......", "#########", ".##......", "..##.....", "...##...."]  # for "Back"
+
+
+def dots(rows):
+    return [row.replace("#", "1").replace(".", "0") for row in rows]
 
 
 def packed(step, left, top, rows, thicker=False):
@@ -127,6 +135,7 @@ near = ["// pairs of letters that stand closer together or further apart, in cel
 for kind, file, cell, letters in FONTS:
     if file.endswith(".bdf"):
         found = bitmaps(HERE / "fonts" / file)
+        found.update({c: (*size, dots(rows)) for c, (*size, rows) in CLEARER.get(kind, {}).items()})
         pairs = apart({c: found[c] for c in ASCII})
     else:
         font = TTFont(HERE / "fonts" / file)
@@ -140,7 +149,7 @@ for kind, file, cell, letters in FONTS:
     if kind in SPACE:
         table[" "][0] = SPACE[kind]
     if kind == "text":
-        table["\u2190"] = packed(*ARROW[:3], [row.replace("#", "1").replace(".", "0") for row in ARROW[3]])
+        table["\u2190"] = packed(*ARROW[:3], dots(ARROW[3]))
     out.append(f"  {kind}: {json.dumps(table, ensure_ascii=False, separators=(',', ':'))},")
     near.append(f"  {kind}: {json.dumps(pairs, ensure_ascii=False, separators=(',', ':'))},")
 target = HERE.parent / "assets" / "ui" / "glyphs.js"

@@ -198,7 +198,7 @@ func TestSentencesFit(t *testing.T) {
 	for _, m := range regexp.MustCompile(`data-px="small"[^>]*>([^<]+)</p>(<p [^>]*class="version")?`).FindAllStringSubmatch(all["assets/ui/index.html"], -1) {
 		room := 360 - 28 // the small print in the smallest window
 		if m[2] != "" {
-			room -= 8 + small.width("Version "+launcherVersion)
+			room -= 6 + small.width("Version "+launcherVersion)
 		}
 		fits(small, m[1], room, 1)
 	}
