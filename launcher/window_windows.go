@@ -343,5 +343,3 @@ func chooseFile() (string, error) {
 	}
 	return <-picked, nil
 }
-
-func uiFatal(msg string) { call(user32, "MessageBoxW", 0, text(msg), text(windowTitle), 0x10) }

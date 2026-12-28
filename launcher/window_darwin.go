@@ -46,7 +46,3 @@ func openWindow(u *ui) {
 	go u.watch()
 	<-u.quit
 }
-
-func uiFatal(msg string) {
-	exec.Command("/usr/bin/osascript", "-e", "display dialog "+fmt.Sprintf("%q", msg)+" with title \"FleshCraft\" buttons {\"OK\"}").Run()
-}

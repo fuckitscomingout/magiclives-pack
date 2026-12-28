@@ -35,8 +35,3 @@ func openWindow(u *ui) {
 	go u.watch()
 	<-u.quit
 }
-
-func uiFatal(msg string) {
-	fmt.Fprintln(os.Stderr, msg)
-	exec.Command("zenity", "--error", "--title=FleshCraft", "--text="+msg).Run()
-}

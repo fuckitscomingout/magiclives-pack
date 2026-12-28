@@ -2,7 +2,7 @@ package main
 
 import "embed"
 
-// ui is the launcher's page: layout, drawing code, fonts. It is served from inside this program (see ui.go).
+// ui is the launcher's page: layout, drawing code, letters. It is served from inside this program (see ui.go).
 //
 //go:embed assets/ui
 var uiFiles embed.FS

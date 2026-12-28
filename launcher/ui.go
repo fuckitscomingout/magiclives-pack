@@ -22,13 +22,14 @@ import (
 
 const windowTitle, windowW, windowH = "FleshCraft", 1180, 740
 
-// rules is what the page may load: its own files from this program, and nothing else.
-const rules = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; " +
+// rules is what the page may load: its own files from this program, and nothing else. There are no fonts among them,
+// because the page draws its letters itself.
+const rules = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
 	"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 // kinds is spelled out because some Windows computers have wrong file types in their registry.
 var kinds = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-	".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".otf": "font/otf", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8"}
+	".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"}
 
 type ui struct {
 	l     *launcher
@@ -203,7 +204,7 @@ func (u *ui) watch() {
 func runGUI(l *launcher) {
 	u, err := serveUI(l)
 	if err != nil {
-		uiFatal("The launcher could not open its window: " + err.Error())
+		showMessage(l, "It would not open", "The launcher could not show its page. A virus scanner may be holding it back. Try again. The computer said: "+err.Error())
 		return
 	}
 	l.onPlaying = func() {
