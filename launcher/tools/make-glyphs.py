@@ -26,7 +26,7 @@ FONTS = [
     ("small", "times-bold-10.bdf", 1, WRITTEN),
 ]
 THICKER = {"title"}  # its strokes are one cell wide, too thin to show a pattern of dots: they are made two cells wide
-SPACE = {"text": 4, "small": 3}  # the gap between words, where the font's own is too small for the launcher's size
+SPACE = {"text": 4, "small": 4}  # the gap between words, where the font's own is too small for the launcher's size
 ARROW = 11, 0, 7, ["...##....", "..##.....", ".##......", "#########", ".##......", "..##.....", "...##...."]  # for "Back"
 
 
@@ -82,6 +82,19 @@ def bitmaps(file):
     return letters
 
 
+def apart(letters):
+    """Pairs of letters that would touch each other, side by side or corner to corner. They get one more cell of room."""
+    edges = {}
+    for c, (step, left, top, rows) in letters.items():
+        edges[c] = step, {i - top: (left + row.index("1"), left + row.rindex("1")) for i, row in enumerate(rows) if "1" in row}
+    pairs = {}
+    for a, (step, first) in edges.items():
+        for b, (_, second) in edges.items():
+            if any(step + second[near][0] - right < 2 for row, (_, right) in first.items() for near in (row - 1, row, row + 1) if near in second):
+                pairs[a + b] = 1
+    return pairs
+
+
 def kerning(font, names, cell):
     """Pairs of letters that stand closer together or further apart, in whole cells."""
     pairs = {}
@@ -113,7 +126,8 @@ out = ["// Made by tools/make-glyphs.py from the fonts in tools/fonts. Change it
 near = ["// pairs of letters that stand closer together or further apart, in cells", "export const KERN = {"]
 for kind, file, cell, letters in FONTS:
     if file.endswith(".bdf"):
-        found, pairs = bitmaps(HERE / "fonts" / file), {}
+        found = bitmaps(HERE / "fonts" / file)
+        pairs = apart({c: found[c] for c in ASCII})
     else:
         font = TTFont(HERE / "fonts" / file)
         names = {c: font.getBestCmap()[ord(c)] for c in letters if ord(c) in font.getBestCmap()}

@@ -63,9 +63,8 @@ func messagePage(title, text string) []byte {
 			}
 		}
 	}
-	letters := readLetters()
-	p.write(letters["title"], title, 14, 128, 15, 20)
-	p.write(letters["text"], text, 14, 146, 8, 12)
+	p.write(readLettering("title"), title, 14, 128, 15, 20)
+	p.write(readLettering("text"), text, 14, 146, 8, 12)
 	var out bytes.Buffer
 	png.Encode(&out, p)
 	return fmt.Appendf(nil, "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">%s<title>FleshCraft</title></head>\n"+
@@ -104,47 +103,52 @@ func (g *letter) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, &[]any{&g.step, &g.left, &g.top, &g.across, &g.dots})
 }
 
-func readLetters() map[string]map[string]letter {
-	out := map[string]map[string]letter{}
+// lettering is one size of the launcher's letters, and the pairs that stand closer together or further apart.
+type lettering struct {
+	set  map[string]letter
+	near map[string]int
+}
+
+func readLettering(kind string) (l lettering) {
 	js, _ := uiFiles.ReadFile("assets/ui/glyphs.js")
-	for _, m := range regexp.MustCompile(`(?m)^  (\w+): (\{.*\}),$`).FindAllSubmatch(js, -1) {
-		if out[string(m[1])] == nil { // the second time, it is the pairs of letters that stand closer together
-			set := map[string]letter{}
-			json.Unmarshal(m[2], &set)
-			out[string(m[1])] = set
-		}
+	for i, m := range regexp.MustCompile(`(?m)^  `+kind+`: (\{.*\}),$`).FindAllSubmatch(js, 2) {
+		json.Unmarshal(m[1], []any{&l.set, &l.near}[i])
 	}
-	return out
+	return l
+}
+
+// width is how many cells a line of text takes.
+func (l lettering) width(text string) (w int) {
+	last := ""
+	for _, c := range strings.Split(text, "") {
+		w, last = w+l.set[c].step+l.near[last+c], c
+	}
+	return w
 }
 
 // write draws text from column x on, in lines of at most 179 cells. The first line stands on row y, its capitals are
 // tall rows high, and the next line is that many rows further down.
-func (p picture) write(set map[string]letter, text string, x, y, tall, next int) {
+func (p picture) write(l lettering, text string, x, y, tall, next int) {
 	const wide = 179
-	length := func(s string) (n int) {
-		for _, c := range strings.Split(s, "") {
-			n += set[c].step
-		}
-		return n
-	}
 	line := ""
 	var lines []string
 	for _, word := range strings.Fields(text) {
-		if line != "" && length(line+" "+word) > wide {
+		if line != "" && l.width(line+" "+word) > wide {
 			lines, line = append(lines, line), ""
 		}
-		for line = strings.TrimSpace(line + " " + word); length(line) > wide; {
+		for line = strings.TrimSpace(line + " " + word); l.width(line) > wide; {
 			n := len(line) - 1
-			for n > 1 && length(line[:n]) > wide {
+			for n > 1 && l.width(line[:n]) > wide {
 				n--
 			}
 			lines, line = append(lines, line[:n]), line[n:]
 		}
 	}
 	for i, line := range append(lines, line) {
-		pen := x
+		pen, last := x, ""
 		for _, c := range strings.Split(line, "") {
-			g := set[c]
+			g := l.set[c]
+			pen, last = pen+l.near[last+c], c
 			for k := range len(g.dots) * 4 {
 				if strings.IndexByte("0123456789abcdef", g.dots[k/4])>>(3-k%4)&1 == 1 {
 					row := k/g.across - g.top

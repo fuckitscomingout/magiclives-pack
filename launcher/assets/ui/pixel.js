@@ -82,10 +82,12 @@ function letterOf(c, type) {
 }
 // Letters with their accents, and words in alphabets whose letters join up, stay in one piece.
 const lettersOf = (text) => text.match(/[\u0590-\u08ff\u0900-\u0dff]+|\P{M}\p{M}*/gu) || [];
-function lengthOf(text, type) { let w = 0, last = ''; for (const c of lettersOf(text)) { w += letterOf(c, type)[0] + (KERN[type][last + c] || 0); last = c; } return w; }
+// near is how much closer two letters stand than usual, or how much further apart so that they do not touch.
+const bare = (c) => c.normalize('NFD')[0], near = (type, a, b) => (a && KERN[type][bare(a) + bare(b)]) || 0;
+function lengthOf(text, type) { let w = 0, last = ''; for (const c of lettersOf(text)) { w += letterOf(c, type)[0] + near(type, last, c); last = c; } return w; }
 
-// linesOf breaks text into lines of at most `wide` cells: between words, and inside a word (a long path) only when it has
-// no room on a line of its own. If that makes more than `most` lines, the last one ends in dots.
+// linesOf breaks text into lines of at most `wide` cells: between words, and inside a word only when it has no room on a
+// line of its own, as a long path or file name. If that makes more than `most` lines, the last one ends in dots.
 function linesOf(text, type, wide, most) {
   const out = [], fits = (s) => lengthOf(s, type) <= wide;
   for (const part of text.split('\n')) {
@@ -95,7 +97,7 @@ function linesOf(text, type, wide, most) {
       line = line ? line + ' ' + word : word;
       while (!fits(line)) {
         let n = line.length - 1; while (n > 1 && !fits(line.slice(0, n))) n--;
-        const at = Math.max(line.lastIndexOf('\\', n - 1), line.lastIndexOf('/', n - 1), line.lastIndexOf(' ', n - 1)) + 1; if (at > n / 2) n = at;
+        const at = Math.max(...['\\', '/', ' ', '-', '_', '+'].map((c) => line.lastIndexOf(c, n - 1))) + 1; if (at > n / 2) n = at;
         out.push(line.slice(0, n)); line = line.slice(n);
       }
     }
@@ -115,7 +117,7 @@ export function maskOf(text, type, wide = Infinity, most = Infinity) {
   lines.forEach((l, i) => {
     let pen = 1, last = '';
     for (const c of lettersOf(l)) {
-      const [step, x, up, across, dots] = letterOf(c, type); pen += KERN[type][last + c] || 0;
+      const [step, x, up, across, dots] = letterOf(c, type); pen += near(type, last, c);
       for (let k = 0; k < dots.length * 4; k++) if (parseInt(dots[k >> 2], 16) >> (3 - (k & 3)) & 1) ink.push(pen + x + k % across, i * line, rise - up + Math.floor(k / across));
       pen += step; last = c;
     }

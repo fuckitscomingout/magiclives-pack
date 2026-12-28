@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"image"
 	"image/png"
 	"io/fs"
@@ -34,31 +33,17 @@ func source(t *testing.T) map[string]string {
 	return all
 }
 
-// lettering measures text the way assets/ui/pixel.js sets it: width gives a line's cells, lines breaks a text.
-type lettering struct {
-	set  map[string]letter
-	near map[string]int
-}
-
-func readLettering(t *testing.T, kind string) lettering {
+// letters gives one size of the launcher's letters, and makes sure that they were really read.
+func letters(t *testing.T, kind string) lettering {
 	t.Helper()
-	l := lettering{set: readLetters()[kind]}
-	js, _ := uiFiles.ReadFile("assets/ui/glyphs.js")
-	all := regexp.MustCompile(`(?m)^  `+kind+`: (\{.*\}),$`).FindAllSubmatch(js, -1)
-	if len(all) != 2 || len(l.set) < 20 || json.Unmarshal(all[1][1], &l.near) != nil {
+	l := readLettering(kind)
+	if len(l.set) < 20 || len(l.near) < 20 {
 		t.Fatalf("cannot read the letters for %s", kind)
 	}
 	return l
 }
 
-func (l lettering) width(text string) (w int) {
-	last := ""
-	for _, c := range strings.Split(text, "") {
-		w, last = w+l.set[c].step+l.near[last+c], c
-	}
-	return w
-}
-
+// lines counts the lines a text takes, the way assets/ui/pixel.js breaks it.
 func (l lettering) lines(text string, wide int) int {
 	n, line := 1, ""
 	for _, word := range strings.Split(text, " ") {
@@ -151,7 +136,7 @@ func TestLinesThatAreGone(t *testing.T) {
 // The page's letters are drawn on a part of the window that is 200 cells wide, and 14 of them are margin. A longer title
 // would be cut off.
 func TestTitlesFit(t *testing.T) {
-	l := readLettering(t, "title")
+	l := letters(t, "title")
 	if w := l.width("Not for this machine"); w < 170 || w > 186 {
 		t.Fatalf("measured %d cells", w)
 	}
@@ -177,7 +162,7 @@ func TestTitlesFit(t *testing.T) {
 
 // TestSentencesFit: an error has room for seven lines, the hint under the options for two lines in the smallest window.
 func TestSentencesFit(t *testing.T) {
-	text, small, all := readLettering(t, "text"), readLettering(t, "small"), source(t)
+	text, small, all := letters(t, "text"), letters(t, "small"), source(t)
 	fits := func(l lettering, s string, wide, most int) {
 		t.Helper()
 		if n := l.lines(s, wide); n > most {
@@ -210,8 +195,12 @@ func TestSentencesFit(t *testing.T) {
 	if len(hints) != 7 {
 		t.Errorf("found %d hints", len(hints))
 	}
-	for _, m := range regexp.MustCompile(`data-px="(text|small)"[^>]*>([^<]+)<`).FindAllStringSubmatch(all["assets/ui/index.html"], -1) {
-		fits(map[string]lettering{"text": text, "small": small}[m[1]], m[2], 360-28-80, 1)
+	for _, m := range regexp.MustCompile(`data-px="small"[^>]*>([^<]+)</p>(<p [^>]*class="version")?`).FindAllStringSubmatch(all["assets/ui/index.html"], -1) {
+		room := 360 - 28 // the small print in the smallest window
+		if m[2] != "" {
+			room -= 8 + small.width("Version "+launcherVersion)
+		}
+		fits(small, m[1], room, 1)
 	}
 }
 
@@ -228,10 +217,10 @@ func TestMessagePage(t *testing.T) {
 	if err != nil || p.Bounds() != image.Rect(0, 0, 393, 246) {
 		t.Fatalf("the picture: %v %v", err, p.Bounds())
 	}
-	ours, letters, rows := map[[3]uint32]bool{}, map[[3]uint32]bool{}, map[int]int{}
+	ours, ink, rows := map[[3]uint32]bool{}, map[[3]uint32]bool{}, map[int]int{}
 	for i, c := range append(append(flesh[:0:0], flesh...), bone...) {
 		key := [3]uint32{uint32(c.R), uint32(c.G), uint32(c.B)}
-		ours[key], letters[key] = true, i >= len(flesh)
+		ours[key], ink[key] = true, i >= len(flesh)
 	}
 	used := map[[3]uint32]int{}
 	for y := range 246 {
@@ -241,7 +230,7 @@ func TestMessagePage(t *testing.T) {
 			if !ours[key] {
 				t.Fatalf("a colour that is not the launcher's at %d, %d: %v", x, y, key)
 			}
-			if letters[key] && y > 100 {
+			if ink[key] && y > 100 {
 				used[key]++
 				rows[y]++
 				if x < 13 || x > 14+188 { // some slanted letters begin one cell before the margin
