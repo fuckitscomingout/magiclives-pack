@@ -268,15 +268,16 @@ void main(){
   outColor = vec4(mat > 0.5 ? ink(lum * uLevel, th) : ramp(0.0, lum * uLevel, th), 1.0);
 }`;
 
-// The page's own parts (type, buttons, the vein) come as a finished picture. The click ring bends them like the rest.
+// The page's own parts (type, buttons, the vein) come as a finished picture. The click ring bends them like the rest, and
+// its light is made of dots as well: it gives single cells the brightest red or white, so that no other shade appears.
 const PAGE = SHAPE + `
 uniform sampler2D uPage;
-uniform float uLevel;
 void main(){
-  float ring; vec2 c = shocked(vec2(gl_FragCoord.x, uGrid.y - gl_FragCoord.y), ring);
+  vec2 cell = vec2(gl_FragCoord.x, uGrid.y - gl_FragCoord.y); float ring; vec2 c = shocked(cell, ring);
   vec4 px = texelFetch(uPage, clamp(ivec2(floor(c)), ivec2(0), ivec2(uGrid) - 1), 0);
   if (px.a < 0.5) discard;
-  outColor = vec4(px.rgb + ring * 0.25 * px.rgb, 1.0);
+  bool lit = px.r > 0.45 && ring * 0.5 > bayer8(ivec2(floor(cell))), bone = px.g > 0.5 || px.r < 0.5;
+  outColor = vec4(!lit ? px.rgb : bone ? ink(1.0, 0.5) : ramp(0.0, 0.82, 0.5), 1.0);
 }`;
 
 const PLACE = ['uEye', 'uEyeR', 'uOpen', 'uBeat', 'uShock', 'uShocks', 'uTravel'];
