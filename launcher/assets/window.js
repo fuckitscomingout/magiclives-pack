@@ -2,8 +2,8 @@
 ObjC.import('Cocoa'); ObjC.import('WebKit');
 function run(argv) {
   const [url, title, wide, high, icon] = argv; let w = parseInt(wide), h = parseInt(high);
+  $.NSBundle.mainBundle.infoDictionary.setObjectForKey('FleshCraft', 'CFBundleName'); // otherwise the menu bar says "osascript"
   const app = $.NSApplication.sharedApplication, no = $.NSNumber.numberWithBool(false), yes = $.NSNumber.numberWithBool(true);
-  $.NSProcessInfo.processInfo.processName = 'FleshCraft'; // otherwise the menu bar says "osascript"
   app.setActivationPolicy(0);
   const bar = $.NSMenu.alloc.init, first = $.NSMenuItem.alloc.init, menu = $.NSMenu.alloc.initWithTitle('FleshCraft');
   for (const [name, does, key] of [['Hide FleshCraft', 'hide:', 'h'], ['Minimize', 'performMiniaturize:', 'm'], ['Close', 'performClose:', 'w'], ['Quit FleshCraft', 'terminate:', 'q']])
@@ -24,7 +24,9 @@ function run(argv) {
   const cfg = $.WKWebViewConfiguration.alloc.init;
   try { cfg.websiteDataStore = $.WKWebsiteDataStore.nonPersistentDataStore; } catch (e) {}
   try { cfg.preferences.setValueForKey(no, 'fraudulentWebsiteWarningEnabled'); } catch (e) {} // that check would ask a list on the internet
-  const view = $.WKWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0, 0, w, h), cfg);
+  ObjC.registerSubclass({ name: 'FCWebView', superclass: 'WKWebView', // a click counts even when another window was in front
+    methods: { 'acceptsFirstMouse:': { types: ['bool', ['id']], implementation() { return true; } } } });
+  const view = $.FCWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0, 0, w, h), cfg);
   try { view.setValueForKey(no, 'drawsBackground'); } catch (e) {} // no white flash before the first picture
   view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url)));
   view.autoresizingMask = 18; // width and height follow the window

@@ -15,4 +15,6 @@ func starterScript(lay layout) string {
 		shq(lay.Starter))
 }
 
-const starterPlist = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>CFBundleExecutable</key><string>FleshCraft</string>\n<key>CFBundleIdentifier</key><string>com.magiclives.play</string>\n<key>CFBundleName</key><string>FleshCraft</string>\n<key>CFBundleDisplayName</key><string>FleshCraft</string>\n<key>CFBundlePackageType</key><string>APPL</string>\n<key>CFBundleIconFile</key><string>FleshCraft</string>\n<key>LSUIElement</key><true/>\n</dict></plist>\n"
+// LSArchitecturePriority: the program inside is a script. Without that line, a Mac with an Apple chip takes it for an
+// old Intel program and asks to install Rosetta instead of opening it.
+const starterPlist = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>CFBundleExecutable</key><string>FleshCraft</string>\n<key>CFBundleIdentifier</key><string>com.magiclives.play</string>\n<key>CFBundleName</key><string>FleshCraft</string>\n<key>CFBundleDisplayName</key><string>FleshCraft</string>\n<key>CFBundlePackageType</key><string>APPL</string>\n<key>CFBundleIconFile</key><string>FleshCraft</string>\n<key>LSUIElement</key><true/>\n<key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>\n</dict></plist>\n"

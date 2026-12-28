@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -28,8 +30,23 @@ func processes(lay layout) (list []process) {
 	return list
 }
 
+// startPrism starts Prism. When it only starts the game, it stays behind the launcher and does not take the keyboard.
 func startPrism(lay layout, args ...string) error {
-	return exec.Command("/usr/bin/open", append([]string{"-n", "-a", lay.PrismApp, "--args"}, args...)...).Run()
+	how := []string{"-n", "-a", lay.PrismApp, "--args"}
+	if slices.Contains(args, "--launch") {
+		how = append([]string{"-g"}, how...)
+	}
+	return exec.Command("/usr/bin/open", append(how, args...)...).Run()
+}
+
+// showPrism brings Prism's windows to the front.
+func showPrism(lay layout) {
+	for _, p := range processes(lay) {
+		if !p.game {
+			exec.Command("/usr/bin/osascript", "-l", "JavaScript", "-e", fmt.Sprintf(
+				"ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(%d).activateWithOptions(3)", p.pid)).Run()
+		}
+	}
 }
 
 func copyToClipboard(text string) error {
