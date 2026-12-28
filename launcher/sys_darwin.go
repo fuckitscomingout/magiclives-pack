@@ -39,6 +39,8 @@ func startPrism(lay layout, args ...string) error {
 	return exec.Command("/usr/bin/open", append(how, args...)...).Run()
 }
 
+func javaBox(layout) bool { return false } // only on Windows
+
 // showPrism brings Prism's windows to the front.
 func showPrism(lay layout) {
 	for _, p := range processes(lay) {

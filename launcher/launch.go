@@ -119,12 +119,13 @@ func (l *launcher) play() error {
 		} else {
 			gone++
 		}
+		noJava := logs["game"] == "" && javaBox(lay)
 		switch {
 		case !seen && time.Since(began) > startTimeout:
 			return &problem{"The engine did not start", "Prism Launcher did not open. Your virus scanner may be holding it back. Try again, or choose the game files again under Options."}
-		case seen && gone >= 3:
+		case seen && gone >= 3 || noJava:
 			stopAll(lay) // Prism stays open after a crash to show its log; the launcher tells it in its own window
-			return l.whyItStopped(logs["prism"], ran && logs["game"] == "")
+			return l.whyItStopped(logs["prism"], noJava || ran && logs["game"] == "")
 		case game && time.Since(began) > windowTimeout:
 			l.say("The game is running, but it did not say that its window is up")
 			return nil

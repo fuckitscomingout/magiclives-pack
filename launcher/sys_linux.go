@@ -43,7 +43,8 @@ func startPrism(lay layout, args ...string) error {
 	return nil
 }
 
-func showPrism(layout) {} // it opens in front by itself
+func javaBox(layout) bool { return false } // only on Windows
+func showPrism(layout)    {}               // it opens in front by itself
 
 func copyToClipboard(text string) error {
 	var err error

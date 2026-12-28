@@ -86,23 +86,41 @@ func startPrism(lay layout, args ...string) error {
 	return windows.CloseHandle(p.Process)
 }
 
-// showPrism brings Prism's windows to the front, also the one that was started small.
-func showPrism(lay layout) {
+// openWindows lists what the game, or Prism, has on the screen. An empty kind means every kind of window.
+func openWindows(lay layout, game bool, kind string) (list []uintptr) {
 	ours := map[uint32]bool{}
 	for _, p := range processes(lay) {
-		ours[uint32(p.pid)] = !p.game
+		ours[uint32(p.pid)] = p.game == game
 	}
-	call(user32, "EnumWindows", windows.NewCallback(func(hwnd, _ uintptr) uintptr {
+	var class *uint16
+	if kind != "" {
+		class, _ = windows.UTF16PtrFromString(kind)
+	}
+	next := func(after uintptr) uintptr {
+		return call(user32, "FindWindowExW", 0, after, uintptr(unsafe.Pointer(class)), 0)
+	}
+	for w := next(0); w != 0; w = next(w) {
 		var pid uint32
-		call(user32, "GetWindowThreadProcessId", hwnd, uintptr(unsafe.Pointer(&pid)))
-		if ours[pid] && call(user32, "IsWindowVisible", hwnd) != 0 {
-			if call(user32, "IsIconic", hwnd) != 0 {
-				call(user32, "ShowWindow", hwnd, windows.SW_RESTORE)
-			}
-			call(user32, "SetForegroundWindow", hwnd)
+		call(user32, "GetWindowThreadProcessId", w, uintptr(unsafe.Pointer(&pid)))
+		if ours[pid] && call(user32, "IsWindowVisible", w) != 0 {
+			list = append(list, w)
 		}
-		return 1
-	}), 0)
+	}
+	return list
+}
+
+// javaBox tells whether Java shows an error box of its own. It does that when it cannot start, for example with too
+// much memory, and then waits for the player's OK instead of ending.
+func javaBox(lay layout) bool { return len(openWindows(lay, true, "#32770")) > 0 }
+
+// showPrism brings Prism's windows to the front, also the one that was started small.
+func showPrism(lay layout) {
+	for _, w := range openWindows(lay, false, "") {
+		if call(user32, "IsIconic", w) != 0 {
+			call(user32, "ShowWindow", w, windows.SW_RESTORE)
+		}
+		call(user32, "SetForegroundWindow", w)
+	}
 }
 
 func copyToClipboard(text string) error {
