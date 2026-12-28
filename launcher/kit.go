@@ -182,7 +182,7 @@ func copyChecked(files fs.FS, f kitFile, dest string, tick func(int64)) (changed
 	}
 	in, err := files.Open(f.Path)
 	if err != nil {
-		return false, &problem{"The files are not complete", "FleshCraft-Files is missing " + f.Path + ". Copy the whole folder again, then try again."}
+		return false, &problem{"A file is missing", "FleshCraft-Files is missing " + f.Path + ". Copy the whole folder again, then try again."}
 	}
 	defer in.Close()
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
@@ -215,7 +215,7 @@ func (l *launcher) install() error {
 	lay, k := l.lay, l.kit
 	if k == nil {
 		if k = findKit("", lay); k == nil {
-			return &problem{"The game files are missing", "Put the FleshCraft-Files folder next to this launcher, or choose it, then try again."}
+			return &problem{"The files are missing", "Put the FleshCraft-Files folder next to this launcher, or choose it, then try again."}
 		}
 	}
 	if prism, game := running(lay); prism || game {
@@ -235,10 +235,10 @@ func (l *launcher) install() error {
 	engine, needEngine := l.wantEngine(k)
 	java, needJava := k.Java[javaKey], findJava(lay) == ""
 	if needEngine && byPath[engine.File].Path == "" {
-		return &problem{"Not for this computer", "FleshCraft-Files has no Prism Launcher for this kind of computer (" + platformKey() + ")."}
+		return &problem{"Not for this machine", "FleshCraft-Files has no Prism Launcher for this kind of computer (" + platformKey() + ")."}
 	}
 	if needJava && byPath[java.File].Path == "" {
-		return &problem{"Not for this computer", "FleshCraft-Files has no Java for this kind of computer (" + javaKey + ")."}
+		return &problem{"Not for this machine", "FleshCraft-Files has no Java for this kind of computer (" + javaKey + ")."}
 	}
 
 	// the whole job, in bytes, for an honest percentage

@@ -57,7 +57,7 @@ func (l *launcher) play() error {
 		if len(missing) > 1 {
 			what = fmt.Sprintf("%d of Minecraft's own files are missing", len(missing))
 		}
-		return &problem{"Minecraft is not complete", what + ". Open Options, then Account, and press Launch in Prism once so it can fetch what is missing."}
+		return &problem{"Something is missing", what + ". Open Options, then Account, and press Launch in Prism once so it can fetch what is missing."}
 	}
 	name := accountName(lay)
 	if name == "" {
@@ -122,7 +122,7 @@ func (l *launcher) play() error {
 		noJava := logs["game"] == "" && javaBox(lay)
 		switch {
 		case !seen && time.Since(began) > startTimeout:
-			return &problem{"The engine did not start", "Prism Launcher did not open. Your virus scanner may be holding it back. Try again, or choose the game files again under Options."}
+			return &problem{"Prism did not start", "Prism Launcher did not open. Your virus scanner may be holding it back. Try again, or choose the game files again under Options."}
 		case seen && gone >= 3 || noJava:
 			stopAll(lay) // Prism stays open after a crash to show its log; the launcher tells it in its own window
 			return l.whyItStopped(logs["prism"], noJava || ran && logs["game"] == "")
