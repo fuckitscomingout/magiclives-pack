@@ -261,8 +261,7 @@ func openInBrowser(u *ui) {
 		cmd := exec.Command(exe, slices.Concat(strings.Fields(place), browserFlags,
 			[]string{"--app=" + u.url, "--user-data-dir=" + filepath.Join(u.l.lay.Root, "window", "edge")})...)
 		if cmd.Start() == nil {
-			go u.watch()
-			<-u.quit
+			u.follow(cmd)
 			return
 		}
 	}

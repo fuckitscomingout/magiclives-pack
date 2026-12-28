@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 )
 
 // openWindow uses a Chrome-family browser as the window, in its own profile, with all of its own networking off.
@@ -27,19 +26,8 @@ func openWindow(u *ui) {
 		if cmd.Start() != nil {
 			continue
 		}
-		started, closed := time.Now(), make(chan struct{})
-		go func() { cmd.Wait(); close(closed) }()
-		go u.watch()
-		select {
-		case <-closed:
-			if time.Since(started) < 3*time.Second {
-				<-u.quit // a launcher window was open already, and the browser added this one to it
-			}
-			u.close()
-		case <-u.quit:
-			syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
-			<-closed
-		}
+		u.follow(cmd)
+		syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) // normally the page has closed the window already
 		return
 	}
 	u.l.say("No Chrome, Chromium, Edge or Brave here; opening the launcher in the normal browser")
