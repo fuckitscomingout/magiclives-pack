@@ -65,7 +65,10 @@ export const inked = (ink, v, th, light = 0) => pick(ink.list, ink.top - ink.fal
 // The light that moves over letters: the pointer's, and a slow band that crosses the window from the top left. FLESH and
 // CRAFT get the same two in their shader, so everything written in the launcher lights up together.
 export const glow = { x: 0, y: 0, lamp: 0, band: -1e4, moved: false };
-const shine = (x, y) => 0.24 * glow.lamp / (1 + ((x - glow.x) ** 2 + (y - glow.y) ** 2) / 1300) + 0.34 * Math.exp(-(((x + y * 0.8 - glow.band) / 15) ** 2));
+function shine(x, y) {
+  const far = x + y * 0.8 - glow.band, band = far > -45 && far < 45 ? 0.34 * Math.exp(-((far / 15) ** 2)) : 0;
+  return band + (glow.lamp && 0.24 * glow.lamp / (1 + ((x - glow.x) ** 2 + (y - glow.y) ** 2) / 1300));
+}
 
 const found = new Map();
 // letterOf finds a letter's dots. One that is not in the table, because a file or a folder can have a name in any
@@ -104,7 +107,8 @@ function linesOf(text, type, wide, most) {
 
 const cache = new Map();
 // maskOf turns text into a picture with one number per cell: 1 is a letter, 2 is the edge around it, which stays dark so
-// that letters can also be read on the flesh.
+// that letters can also be read on the flesh. rows says how far below the top of the capitals a cell of a letter is, and
+// cells lists all of these as column, row, and that same distance.
 export function maskOf(text, type, wide = Infinity, most = Infinity) {
   const key = [type, wide, most, text].join('|'); if (cache.has(key)) return cache.get(key);
   const { head, rise, foot, line } = TYPE[type], lines = linesOf(String(text), type, wide, most), ink = []; let w = 1;
@@ -112,22 +116,23 @@ export function maskOf(text, type, wide = Infinity, most = Infinity) {
     let pen = 1, last = '';
     for (const c of lettersOf(l)) {
       const [step, x, up, across, dots] = letterOf(c, type); pen += KERN[type][last + c] || 0;
-      for (let k = 0; k < dots.length * 4; k++) if (parseInt(dots[k >> 2], 16) >> (3 - (k & 3)) & 1) ink.push(pen + x + k % across, head + rise + i * line - up + Math.floor(k / across));
+      for (let k = 0; k < dots.length * 4; k++) if (parseInt(dots[k >> 2], 16) >> (3 - (k & 3)) & 1) ink.push(pen + x + k % across, i * line, rise - up + Math.floor(k / across));
       pen += step; last = c;
     }
     w = Math.max(w, pen + 3);
   });
-  const h = head + rise + foot + line * (lines.length - 1), bits = new Uint8Array(w * h); let left = w, right = 0;
-  for (let k = 0; k < ink.length; k += 2) {
-    const x = ink[k], y = ink[k + 1]; if (x < 0 || x >= w || y < 0 || y >= h) continue;
+  const h = head + rise + foot + line * (lines.length - 1), bits = new Uint8Array(w * h), rows = new Int8Array(w * h), cells = []; let left = w, right = 0;
+  for (let k = 0; k < ink.length; k += 3) {
+    const x = ink[k], row = ink[k + 2], y = head + ink[k + 1] + row; if (x < 0 || x >= w || y < 0 || y >= h) continue;
     for (let b = Math.max(0, y - 1); b < Math.min(h, y + 2); b++) for (let a = Math.max(0, x - 1); a < Math.min(w, x + 2); a++) bits[b * w + a] ||= 2;
-    bits[y * w + x] = 1; left = Math.min(left, x); right = Math.max(right, x);
+    bits[y * w + x] = 1; rows[y * w + x] = row; cells.push(x, y, row); left = Math.min(left, x); right = Math.max(right, x);
   }
-  const m = { w, h, bits, left: Math.min(left, right), right: right + 1 };
+  const m = { w, h, bits, rows, cells: Int16Array.from(cells), left: Math.min(left, right), right: right + 1 };
   cache.set(key, m); if (cache.size > 300) cache.delete(cache.keys().next().value);
   return m;
 }
 const at = (m, x, y) => (x >= 0 && y >= 0 && x < m.w && y < m.h ? m.bits[y * m.w + x] : 0);
+const rowAt = (m, x, y) => (x >= 0 && y >= 0 && x < m.w && y < m.h ? m.rows[y * m.w + x] : 0);
 
 // ---- the page and its parts -----------------------------------------------------------------------------------------
 
@@ -163,6 +168,11 @@ class Surface {
     const lamp = glow.lamp > 0.01 && Math.max(this.ox - glow.x, glow.x - this.ox - this.w, this.oy - glow.y, glow.y - this.oy - this.h) < 90;
     const now = band || lamp && glow.moved, was = this.wasLit; this.wasLit = band || lamp; return now || was && !this.wasLit;
   }
+  // relight colours the letters of a finished picture again, for when nothing but the light on them has changed.
+  relight(m, dx, dy) {
+    const { px, w, ox, oy, type, ink = INK.bone } = this, { rise } = TYPE[type];
+    for (let k = 0; k < m.cells.length; k += 3) { const x = m.cells[k] + dx, y = m.cells[k + 1] + dy; px[y * w + x] = inked(ink, m.cells[k + 2] / rise, bayer(x + ox, y + oy), shine(x + ox, y + oy)); }
+  }
   each(fn) {
     if (this.ox === undefined || !this.px) return;
     const { ox, oy, w, h } = this, n = Math.min(w, page.w - ox);
@@ -196,14 +206,14 @@ export class PixelText extends Surface {
   within(wide) { if (wide === this.wide) return; this.wide = wide; const t = this.text; this.text = null; this.set(t, true); }
   appear(v) { this.want = v; this.dirty = true; }
   draw(t, dt) {
-    if (!this.aglow() && !this.dirty && !this.opts.blood) return;
+    if (!this.dirty && !this.opts.blood) { if (this.aglow() && this.show) { this.relight(this.now, -this.now.left, 0); this.flush(); } return; }
     this.k = Math.min(1, this.k + dt / (this.opts.quick || 0.34)); this.show += clamp(this.want - this.show, -dt / 0.22, dt / 0.42);
-    const { w, h, now, old, px, ink } = this, blood = this.opts.blood ? this.opts.blood() : 0, { head, rise, line } = TYPE[this.type];
+    const { w, h, now, old, px, ink } = this, blood = this.opts.blood ? this.opts.blood() : 0, { rise } = TYPE[this.type];
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      const th = bayer(x + this.ox, y + this.oy), late = 0.35 * (x / w), on = this.k * 1.36 - late > th ? at(now, x + now.left, y) : at(old, x + old.left, y);
+      const th = bayer(x + this.ox, y + this.oy), late = 0.35 * (x / w), m = this.k * 1.36 - late > th ? now : old, on = at(m, x + m.left, y);
       if (!on || this.show * 1.36 - late <= th) { px[i] = 0; continue; }
       if (on === 2) { px[i] = FLESH[0]; continue; }
-      const v = (y - head + line) % line / rise, surf = 1 - blood * 1.15 + 0.03 * Math.sin(x * 0.12 + t * 2.1);
+      const v = rowAt(m, x + m.left, y) / rise, surf = 1 - blood * 1.15 + 0.03 * Math.sin(x * 0.12 + t * 2.1);
       px[i] = blood && (v - surf) * 8 > th ? pick(FLESH, 0.76 - 0.22 * v, th) : inked(ink, v, th, shine(x + this.ox, y + this.oy));
     }
     this.flush(); if (this.k >= 1 && Math.abs(this.show - this.want) < 1e-3) { this.show = this.want; this.dirty = false; }
@@ -272,15 +282,18 @@ export class PixelButton extends Surface {
     const before = [this.hover, this.press, this.flash, this.show, this.k, this.valK, this.sel].join();
     this.hover = go(this.hover, off ? 0 : this.wantHover, 0.30, 0.42); this.press = go(this.press, this.held ? 1 : 0, 0.05, 0.22); this.flash = Math.max(0, this.flash - dt / 0.34);
     this.show = go(this.show, this.want, 0.42, 0.18); this.k = Math.min(1, this.k + dt / 0.34); this.valK = Math.min(1, this.valK + dt / 0.34); this.sel = go(this.sel, this.wantSel, 0.30, 0.25);
-    const busy = before !== [this.hover, this.press, this.flash, this.show, this.k, this.valK, this.sel].join() || this.hover > 0 || this.sel > 0 || this.offWas !== off || this.focus !== lit || this.aglow();
+    const busy = before !== [this.hover, this.press, this.flash, this.show, this.k, this.valK, this.sel].join() || this.hover > 0 || this.sel > 0 || this.offWas !== off || this.focus !== lit, aglow = this.aglow();
     this.offWas = off; this.focus = lit;
     if (busy) this.idle = 0; else this.idle = (this.idle || 0) + 1;
-    if (this.kind !== 'slab' && this.idle > 2) return;                // nothing moves, keep the picture
     const { w, h, px, now, old, val, oldVal } = this, slab = this.kind === 'slab', row = this.kind === 'row', cx = w / 2, cy = h / 2;
     const far = Math.max(Math.hypot(this.sx, this.sy * 1.6), Math.hypot(w - this.sx, this.sy * 1.6), Math.hypot(this.sx, (h - this.sy) * 1.6), Math.hypot(w - this.sx, (h - this.sy) * 1.6)) + 26;
     const hov = 1 - (1 - this.hover) ** 2, front = hov * far, squeeze = this.press * (slab ? 2 : 1);
     const inkW = now.right - now.left, tx = row ? 7 - now.left + Math.round(hov * 3) : Math.round(cx - inkW / 2) - now.left, { head, rise } = TYPE[this.type], ty = Math.round(cy - (slab ? rise / 2 : 4.5)) - head;
     const ox = tx + now.left - old.left, vx = w - 7 - val.right, vo = w - 7 - oldVal.right, slide = t * 2.4;
+    if (!slab && this.idle > 2) { // nothing moves, keep the picture
+      if (aglow && !off && this.show) { this.relight(now, tx, ty); this.relight(val, vx, ty); this.flush(); }
+      return;
+    }
     // the slab's outline breathes: how far each column and row is set in, at this moment
     const wob = (v, n, k) => (noise(v * n, t * 0.45 + k) - 0.5) * 3.2 + 1.4 - beat * 0.9, line = (n, f, k) => (slab ? Float32Array.from({ length: n }, (_, v) => wob(v, f, k)) : new Float32Array(n));
     const topIn = line(w, 0.07, 0), botIn = line(w, 0.07, 9), leftIn = line(h, 0.13, 19), rightIn = line(h, 0.13, 29), grow = (slab ? 0.8 * hov - 1 : 0) - squeeze;
