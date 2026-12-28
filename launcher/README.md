@@ -29,6 +29,22 @@ Four more files in the kit may not be passed on without their authors' permissio
 and the shader packs Hysteria and Spooklementary. A kit for your own computers is fine. Get the permissions, or leave the
 files out, before you publish one.
 
+## Where it installs
+
+| System | Folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\MagicLives` |
+| macOS | `~/Library/Application Support/MagicLives` |
+| Linux | `~/.local/share/FleshCraft` |
+
+These are the folders of the older launchers, so an existing install is taken over as it is.
+
+**The exception on Windows:** Java 17 only reads folder names whose letters belong to the alphabet Windows is set to. A
+player with a Russian user name on an English Windows has no such folder, so FleshCraft goes to
+`C:\ProgramData\MagicLives` instead (`layout_windows.go`). Java also unpacks parts of the game into the temporary
+folder, so that one moves to `C:\ProgramData\MagicLives\temp` (`startPrism` in `sys_windows.go`). An install that already
+has worlds is never moved.
+
 ## Build and test
 
     ./build.sh        # needs Go, Python 3, go-winres and rcodesign; writes dist/

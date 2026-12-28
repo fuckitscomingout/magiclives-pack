@@ -95,6 +95,12 @@ func startPrism(lay layout, args ...string) error {
 	if err != nil {
 		return err
 	}
+	if !javaCanRead(os.TempDir()) { // Java unpacks parts of the game there, and then has to load them from there
+		temp := filepath.Join(lay.Root, "temp")
+		os.MkdirAll(temp, 0o755)
+		os.Setenv("TEMP", temp)
+		os.Setenv("TMP", temp)
+	}
 	dir, _ := windows.UTF16PtrFromString(lay.PrismDir)
 	how := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
 	if slices.Contains(args, "--launch") {
