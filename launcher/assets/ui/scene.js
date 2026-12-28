@@ -222,7 +222,7 @@ const FALL = 130; // cells per second, per second, halved
 
 const LETTERS = PAINT + `
 uniform vec2 uDrip;       // how long the drips get, and how far below the letters a drop lands
-uniform float uBand;      // where the slow band of light is
+uniform float uBand;      // where the slow band of light is, far away in calm
 const vec4 DRIPS[6] = vec4[6](${DRIPS.map((d) => `vec4(${d.map((v) => v.toFixed(2))})`)});
 float drips(vec2 p, float t){
   float tone = 0.0;
@@ -261,7 +261,7 @@ void main(){
     }
     lum += ring * 0.3;
   } else {
-    float drip = wp.y > 93.0 && uWordInk > 0.9 ? drips(floor(wp) + 0.5 - vec2(0.0, 93.0), t) : 0.0;
+    float drip = wp.y > 93.0 && uWordInk > 0.9 ? drips(floor(wp) + 0.5 - vec2(0.0, 93.0), uBand > -9e3 ? t : 0.0) : 0.0; // calm: they only hang
     if (drip <= 0.0) discard;
     lum = drip * (0.80 + 0.25 * lamp);
   }

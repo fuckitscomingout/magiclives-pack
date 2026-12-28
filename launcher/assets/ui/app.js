@@ -203,7 +203,7 @@ function live(dt) {
   // CRAFT onto the big button, or into the vein while the game loads
   if (w.word) v.wordInk = Math.min(1, v.wordInk + (feel.woke > 0.35 ? dt / 0.9 : 0));
   const under = partOf.get($({ home: '#play', setup: '#setup-go', launching: '#launching-vein' }[screen] || '#play'));
-  if (w.word && under.oy !== undefined) { v.land = under.oy + (w.throat ? 4 : 2) - v.wordY - 93; if (veil && v.wordInk > 0.9) for (const x of landings(v, clock, dt)) under.hit(x); }
+  if (w.word && under.oy !== undefined) { v.land = under.oy + (w.throat ? 4 : 2) - v.wordY - 93; if (veil && !quiet && v.wordInk > 0.9) for (const x of landings(v, clock, dt)) under.hit(x); }
   blood += (bloodWant - blood) * ease(3); v.wordBlood += ((w.throat ? feel.progress : 0.62 * feel.eager) - v.wordBlood) * ease(w.throat ? 2.5 : 4);
   v.level += (1 - v.level) * ease(4);
   // the throat: faster and brighter the further the game has loaded
