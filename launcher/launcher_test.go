@@ -636,13 +636,14 @@ func TestServerLetsOnlyItsOwnWindowIn(t *testing.T) {
 		method, path, host, key string
 		want                    int
 	}{{"GET", "state", u.host, u.key, 200}, {"GET", "state", u.host, "", 403}, {"GET", "state", "evil.example", u.key, 403}, {"POST", "do/quit", u.host, "guess", 403},
-		{"GET", "do/quit", u.host, u.key, 405}, {"POST", "do/nonsense", u.host, u.key, 500}, {"GET", "../ui.go", u.host, u.key, 404}, {"POST", "do/memory?v=99", u.host, u.key, 500}, {"POST", "do/memory?v=4096", u.host, u.key, 200}} {
+		{"GET", "do/quit", u.host, u.key, 405}, {"POST", "do/nonsense", u.host, u.key, 500}, {"GET", "../ui.go", u.host, u.key, 404}, {"POST", "do/memory?v=99", u.host, u.key, 500}, {"POST", "do/memory?v=4096", u.host, u.key, 200},
+		{"POST", "do/motion?v=wild", u.host, u.key, 500}, {"POST", "do/motion?v=calm", u.host, u.key, 200}} {
 		if code, body, _ := ask(c.method, c.path, c.host, c.key); code != c.want {
 			t.Errorf("%s %s (host %s): %d %s, want %d", c.method, c.path, c.host, code, body, c.want)
 		}
 	}
-	if newLauncher().memory() != 4096 {
-		t.Error("the chosen memory was not saved")
+	if again := newLauncher(); again.memory() != 4096 || again.set.Motion != "calm" {
+		t.Error("the chosen memory or motion was not saved")
 	}
 	for _, f := range []string{"app.js", "style.css", "word.png"} {
 		if code, _, h := ask("GET", f, u.host, ""); code != 200 || h.Get("Content-Type") == "" {

@@ -141,6 +141,11 @@ func (u *ui) do(job, v string) error {
 		l.change(func(s *settings) { s.MemoryMB = mb })
 	case "auto":
 		l.change(func(s *settings) { s.RightAway = !s.RightAway })
+	case "motion":
+		if v != "full" && v != "calm" {
+			return fmt.Errorf("not a kind of motion: %q", v)
+		}
+		l.change(func(s *settings) { s.Motion = v })
 	case "folder":
 		return openFolder(l.lay.MC)
 	case "icon":

@@ -13,7 +13,7 @@ Minecraft itself is started by Prism Launcher, in a separate offline profile tha
 | Home | PLAY, Memory, Options |
 | Install | installs from a `FleshCraft-Files` folder or zip next to the launcher, or from one chosen with Browse |
 | Memory | Automatic, 3, 4, 6 or 8 GB |
-| Options | start right away, repair or update from files, open the game folder, Desktop icon, account, copy details |
+| Options | start right away, full or calm motion, repair or update from files, open the game folder, Desktop icon, account, copy details |
 | Loading | the real start of the game, read from Prism's log and the game's log, with a Stop button |
 
 ## What a new computer needs
@@ -74,8 +74,9 @@ player's worlds.
   shader each. `pixel.js` draws titles, buttons and the loading vein.
 - `glyphs.js` holds the letters of titles and buttons as finished dot patterns, so they look the same on every system.
   `tools/make-glyphs.py` makes it from the fonts in `tools/fonts`.
-- `plain.js` is the still version for a computer without WebGL2. With "reduce motion" switched on in the system, screens
-  change almost at once and the eye holds still.
+- `plain.js` is the still version for a computer without WebGL2.
+- Motion can be full or calm (Options). Calm holds the eye still and fades from screen to screen. Until the player
+  chooses, it follows the system: calm when "Show animations in Windows" is off or "Reduce motion" is on on a Mac.
 
 ## Rules
 

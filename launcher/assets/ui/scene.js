@@ -4,7 +4,6 @@
 // wet highlights) and which short list of colours that material uses. It then compares the brightness with a fixed
 // 8x8 threshold pattern (Bayer ordered dithering) to pick one of the two nearest colours. The pattern never moves.
 // Only the brightness underneath moves, so the dots flow in a controlled way instead of flickering like noise.
-
 //
 // It draws in layers, each with its own small shader that only touches its own area: first how high the flesh stands
 // at every cell (kept in a texture, refreshed less often because it changes slowly), then the flesh lit from that

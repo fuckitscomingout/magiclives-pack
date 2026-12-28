@@ -16,6 +16,7 @@ import (
 type settings struct {
 	MemoryMB  int    `json:"memoryMB"`  // 0 means automatic
 	RightAway bool   `json:"rightAway"` // start the game as soon as the launcher opens
+	Motion    string `json:"motion"`    // "full" or "calm"; empty follows the computer's own setting
 	KitPath   string `json:"kitPath"`   // where the FleshCraft files were last found
 }
 
@@ -137,7 +138,7 @@ func (l *launcher) json() []byte {
 	}
 	b, _ := json.Marshal(map[string]any{
 		"version": launcherVersion, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
-		"installed": l.ready, "needs": l.needs, "account": l.account, "icon": l.icon, "kit": k, "auto": l.set.RightAway,
+		"installed": l.ready, "needs": l.needs, "account": l.account, "icon": l.icon, "kit": k, "auto": l.set.RightAway, "motion": l.set.Motion,
 		"canStop": l.stop != nil, "note": l.note,
 		"ram": map[string]int{"total": l.totalRAM, "auto": autoRAM(l.totalRAM), "chosen": l.set.MemoryMB},
 	})

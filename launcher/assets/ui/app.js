@@ -8,7 +8,7 @@ import { grid, page, measureGrid, smooth, PixelText, PixelButton, Vein, DotFade 
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const token = new URLSearchParams(location.search).get('t') || '';
-const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => (state?.motion ? state.motion === 'calm' : lessMotion.matches);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
@@ -41,7 +41,7 @@ function make(el) {
   const kind = el.dataset.px; let p;
   if (el.dataset.vein) p = new Vein(el, +el.dataset.vein);
   else if (kind === 'title' || kind === 'huge') p = new PixelText(el, kind, kind === 'huge' ? { fade: 0.42, ...(el.id === 'working-big' && { blood: () => blood, quick: 0.09 }) } : {});
-  else if (kind) p = new PixelButton(el, { kind, type: kind === 'slab' ? 'play' : 'label', w: { slab: 179, row: 179 }[kind], h: { slab: 34, row: 20 }[kind], onPress: ring });
+  else if (kind) p = new PixelButton(el, { kind, type: kind === 'slab' ? 'play' : 'label', w: { slab: 179, row: 179 }[kind], h: { slab: 34, row: 17 }[kind], onPress: ring });
   else p = new DotFade(el);
   partOf.set(el, p); return p;
 }
@@ -72,7 +72,7 @@ function take(s) {
   text('#memory-text', `How much of this computer's ${GB(s.ram.total)} GB Minecraft may use while it runs. Automatic is right for almost everyone.`);
   $$('#memory-chips button').forEach((b) => partOf.get(b).select(+b.dataset.mb === (auto ? 0 : s.ram.chosen)));
   feel.memory = clamp((GB(ram) - 2) / 6);
-  row('auto', s.auto ? 'On' : 'Off'); row('choose', 'Choose'); row('folder', 'Open', !s.installed); row('icon', s.icon ? 'Done' : 'Add', !s.installed);
+  row('auto', s.auto ? 'On' : 'Off'); row('motion', calm() ? 'Calm' : 'Full'); row('choose', 'Choose'); row('folder', 'Open', !s.installed); row('icon', s.icon ? 'Done' : 'Add', !s.installed);
   row('signin', s.account || 'Sign in', !s.installed); row('copy', copied > performance.now() ? 'Copied' : 'Copy');
   const kit = s.kit;
   text('#setup-lead', kit ? 'It is already on this computer.' : 'The game files are missing.');
@@ -127,8 +127,10 @@ async function show(name, how = 'blink') {
   $('.screen.live')?.classList.remove('live');
   gone.forEach((p) => p.appear(0));
   if (from === 'launching' && how === 'blink') how = 'swallow';
+  const soft = calm(); if (soft && how === 'swallow') how = 'blink';
   if (veil && how !== 'wake') {
     if (how === 'swallow') { feel.dive = 1; await play(560, (k) => cover('swallow', k * k * (0.4 + 0.6 * k), scene.v.eyeX + scene.v.gx * scene.v.eyeR * 0.45, scene.v.eyeY + scene.v.gy * scene.v.eyeR * 0.3)); }
+    else if (soft) await play(200, (k) => cover('dissolve', k));
     else await play(210, (k) => cover('blink', k * k * (3 - 2 * k)));
   } else await wait(how === 'wake' ? 0 : 180);
   $('.screen.on')?.classList.remove('on');
@@ -138,6 +140,7 @@ async function show(name, how = 'blink') {
   $(main[name])?.focus({ preventScroll: true });
   if (veil && how !== 'wake') {
     if (how === 'swallow') await play(760, (k) => cover('uncover', 1 - (1 - k) ** 2.2, scene.v.eyeX, scene.v.eyeY));
+    else if (soft) await play(300, (k) => cover('dissolve', 1 - k));
     else { await wait(40); await play(300, (k) => cover('blink', (1 - k) ** 2 * (1 + 2 * k))); }
     veil.hide(); scene.see();
   }
@@ -153,7 +156,6 @@ async function finish() {
 const cover = (kind, k, x, y) => scene.see(veil.show(kind, k, clock, x, y));
 // play runs one animation: step gets a number that goes from 0 to 1.
 function play(ms, step) {
-  if (calmMotion.matches) ms = Math.min(ms, 120);
   return new Promise((done) => { running = { t: 0, ms, step, done }; });
 }
 let running = null;
@@ -170,7 +172,7 @@ function settle(first) {
 }
 function beatOf(p) { return Math.exp(-(((p - 0.10) / 0.055) ** 2)) + 0.62 * Math.exp(-(((p - 0.33) / 0.07) ** 2)); }
 function live(dt) {
-  const v = scene.v, w = VIEWS[screen], quiet = calmMotion.matches, ease = (k) => 1 - Math.exp(-dt * k);
+  const v = scene.v, w = VIEWS[screen], quiet = calm(), ease = (k) => 1 - Math.exp(-dt * k);
   feel.woke += dt;
   const eager = partOf.get($('#play')).wantHover && screen === 'home' ? 1 : partOf.get($('#setup-go')).wantHover && screen === 'setup' ? 1 : 0;
   feel.eager += (eager - feel.eager) * ease(5);
@@ -241,7 +243,7 @@ function resize() {
 let copied = 0;
 async function act(name) {
   if (name === 'copy') { const r = await send('copy'); if (!r.error) { copied = performance.now() + 2500; const b = part('#error-copy'); b.set('Copied'); setTimeout(() => b.set('Copy details'), 2500); } return; }
-  const r = await send(name); if (r.state) take(r.state);
+  const r = await send(name, name === 'motion' ? (calm() ? 'full' : 'calm') : ''); if (r.state) take(r.state);
 }
 // say changes a line of text: the old words dissolve, then the new ones appear.
 function say(id, v) {
