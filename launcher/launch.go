@@ -31,6 +31,8 @@ var marks = []struct {
 }
 
 const (
+	gameBegins    = 54               // the mark where Prism starts the game itself
+	javaTimeout   = 8 * time.Second  // after that mark the game must be there, or it is gone again
 	windowTimeout = 90 * time.Second // the game runs but never said that its window is up
 	quietTimeout  = 25 * time.Second // nothing new happened: Prism is probably asking something
 	startTimeout  = 20 * time.Second // Prism did not even start
@@ -81,7 +83,7 @@ func (l *launcher) play() error {
 	if err := startPrism(lay, "-d", offlineDir(lay), "--launch", instanceName, "--offline", name); err != nil {
 		return err
 	}
-	began, moved, seen, gone, next := time.Now(), time.Now(), false, 0, 0
+	began, moved, seen, ran, asked, gone, next := time.Now(), time.Now(), false, false, false, 0, 0
 	for tick := 0; ; tick++ {
 		select {
 		case <-stop:
@@ -110,7 +112,9 @@ func (l *launcher) play() error {
 		}
 		prism, game := running(lay)
 		seen = seen || prism || game
-		if prism || game {
+		begun := next > 0 && marks[next-1].percent >= gameBegins // before that, Prism only tries out Java
+		ran = ran || begun && (game || time.Since(moved) > javaTimeout)
+		if game || prism && !ran {
 			gone = 0
 		} else {
 			gone++
@@ -119,22 +123,28 @@ func (l *launcher) play() error {
 		case !seen && time.Since(began) > startTimeout:
 			return &problem{"The engine did not start", "Prism Launcher did not open. Your virus scanner may be holding it back. Try again, or choose the game files again under Options."}
 		case seen && gone >= 3:
-			return l.whyItStopped(lay, logs["prism"])
+			stopAll(lay) // Prism stays open after a crash to show its log; the launcher tells it in its own window
+			return l.whyItStopped(logs["prism"], ran && logs["game"] == "")
 		case game && time.Since(began) > windowTimeout:
 			l.say("The game is running, but it did not say that its window is up")
 			return nil
-		case !game && time.Since(moved) > quietTimeout:
+		case !game && time.Since(moved) > quietTimeout && !asked:
+			asked = true
 			l.progress(marks[max(next-1, 0)].percent, "Prism has a question", "Look for the Prism Launcher window")
+			showPrism(lay)
 		}
 	}
 }
 
-// whyItStopped finds the most likely reason in Prism's log.
-func (l *launcher) whyItStopped(lay layout, log string) error {
+// whyItStopped finds the most likely reason. A game that never wrote a line had no working Java.
+func (l *launcher) whyItStopped(log string, silent bool) error {
 	for _, line := range strings.Split(log, "\n") {
-		if strings.Contains(line, "Critical") && !strings.Contains(line, "Proxy connection refused") && !strings.Contains(line, "ProxyConnectionRefused") {
+		if strings.Contains(line, "Critical") && !strings.Contains(line, "launcher.task.net") && !strings.Contains(line, "Translations") { // not the tries that end in the dead end
 			l.say("   Prism: " + strings.TrimSpace(line))
 		}
+	}
+	if silent {
+		return &problem{"Java could not start", "Most often that means too much memory for this computer. Choose less under Memory, then try again."}
 	}
 	return &problem{"It closed again", "The game stopped before its window opened. Try again. If it happens twice, copy the details and send them to Idir."}
 }

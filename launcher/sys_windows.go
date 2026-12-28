@@ -86,6 +86,25 @@ func startPrism(lay layout, args ...string) error {
 	return windows.CloseHandle(p.Process)
 }
 
+// showPrism brings Prism's windows to the front, also the one that was started small.
+func showPrism(lay layout) {
+	ours := map[uint32]bool{}
+	for _, p := range processes(lay) {
+		ours[uint32(p.pid)] = !p.game
+	}
+	call(user32, "EnumWindows", windows.NewCallback(func(hwnd, _ uintptr) uintptr {
+		var pid uint32
+		call(user32, "GetWindowThreadProcessId", hwnd, uintptr(unsafe.Pointer(&pid)))
+		if ours[pid] && call(user32, "IsWindowVisible", hwnd) != 0 {
+			if call(user32, "IsIconic", hwnd) != 0 {
+				call(user32, "ShowWindow", hwnd, windows.SW_RESTORE)
+			}
+			call(user32, "SetForegroundWindow", hwnd)
+		}
+		return 1
+	}), 0)
+}
+
 func copyToClipboard(text string) error {
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", "[Console]::InputEncoding=[Text.Encoding]::UTF8;[Console]::In.ReadToEnd() | Set-Clipboard")
 	hideWindow(cmd)

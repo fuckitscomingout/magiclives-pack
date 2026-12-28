@@ -43,6 +43,8 @@ func startPrism(lay layout, args ...string) error {
 	return nil
 }
 
+func showPrism(layout) {} // it opens in front by itself
+
 func copyToClipboard(text string) error {
 	var err error
 	for _, tool := range [][]string{{"wl-copy"}, {"xclip", "-selection", "clipboard"}, {"xsel", "-ib"}} {

@@ -582,6 +582,22 @@ func TestPlayStopsAndFails(t *testing.T) {
 		t.Fatal("a game that closes at once must be an error")
 	}
 	has(t, l.details(), "Launch failed: no idea")
+	// the game crashes, or its Java does not even start, and Prism stays open to show its log
+	for _, c := range []struct{ game, says string }{
+		{`echo '[main/INFO] ModLauncher running: args' > $G; sleep 2; true`, "stopped before its window opened"},
+		{`sleep 2; true`, "too much memory"},
+		{`true`, "too much memory"}, // gone before anyone saw it
+	} {
+		fakePrism(t, l, `echo '1.0 Critical: [launcher.task.net.download] no way out' >> $P; echo '1.1 -Djava.library.path=natives' >> $P
+G=$G bash -c "`+c.game+`" -Djava.library.path=natives "$2/instances/FleshCraft/natives"; echo '3.0 Critical: exit code 1' >> $P; sleep 60`)
+		os.Remove(gameLog(l.lay))
+		began := time.Now()
+		if err, _ := runPlay(t, l); err == nil || !strings.Contains(err.Error(), c.says) || time.Since(began) > 14*time.Second || len(processes(l.lay)) > 0 {
+			t.Errorf("a crash (%s): %v after %v, still running %v", c.game, err, time.Since(began), processes(l.lay))
+		}
+		has(t, l.details(), "Prism: 3.0 Critical: exit code 1")
+		hasNot(t, l.details(), "Prism: 1.0 Critical: [launcher.task.net")
+	}
 	os.Remove(filepath.Join(l.lay.Data, "libraries", "a", "b", "c", "1", "c-1.jar"))
 	if err, _ := runPlay(t, l); err == nil || !strings.Contains(err.Error(), "One of Minecraft's own files is missing") {
 		t.Errorf("missing library: %v", err)
