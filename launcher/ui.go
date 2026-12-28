@@ -108,6 +108,7 @@ func (u *ui) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := u.do(job, r.URL.Query().Get("v")); err != nil {
+		u.l.say("\"" + job + "\" did not work: " + err.Error())
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

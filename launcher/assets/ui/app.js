@@ -244,8 +244,10 @@ function resize() {
 // ---- input ----------------------------------------------------------------------------------------------------------
 let copied = 0;
 async function act(name) {
-  if (name === 'copy') { const r = await send('copy'); if (!r.error) { copied = performance.now() + 2500; const b = part('#error-copy'); b.set('Copied'); setTimeout(() => b.set('Copy details'), 2500); } return; }
-  const r = await send(name, name === 'motion' ? (calm() ? 'full' : 'calm') : ''); if (r.state) take(r.state);
+  const r = await send(name, name === 'motion' ? (calm() ? 'full' : 'calm') : ''), b = part('#error-copy');
+  if (name === 'copy' && !r.error) { copied = performance.now() + 2500; b.set('Copied'); setTimeout(() => b.set('Copy details'), 2500); }
+  if (r.state) take(r.state);
+  else if (screen === 'options') hint(name === 'copy' ? 'Copying did not work.' : 'That did not work. Details copies the reason.');
 }
 // say changes a line of text: the old words dissolve, then the new ones appear.
 function say(id, v) {
