@@ -28,7 +28,7 @@ const rules = "default-src 'none'; script-src 'self'; style-src 'self'; font-src
 
 // kinds is spelled out because some Windows computers have wrong file types in their registry.
 var kinds = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-	".png": "image/png", ".woff2": "font/woff2", ".otf": "font/otf", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8"}
+	".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".otf": "font/otf", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8"}
 
 type ui struct {
 	l     *launcher
@@ -79,6 +79,9 @@ func (u *ui) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			name = "index.html"
 		}
 		b, err := fs.ReadFile(u.files, name)
+		if name == "icon.ico" { // a browser's window takes its icon from the page
+			b, err = iconICO, nil
+		}
 		if err != nil || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
