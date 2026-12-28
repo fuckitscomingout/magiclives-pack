@@ -261,6 +261,8 @@ func openInBrowser(u *ui) {
 		cmd := exec.Command(exe, slices.Concat(strings.Fields(place), browserFlags,
 			[]string{"--app=" + u.url, "--user-data-dir=" + filepath.Join(u.l.lay.Root, "window", "edge")})...)
 		if cmd.Start() == nil {
+			playing := u.l.onPlaying
+			u.l.onPlaying = func() { gameToFront(u.l.lay, cmd.Process.Pid); playing() }
 			u.follow(cmd)
 			return
 		}
@@ -268,6 +270,28 @@ func openInBrowser(u *ui) {
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", u.url).Start()
 	go u.watch()
 	<-u.quit
+}
+
+// gameToFront puts the game's window in front while the player still looks at the launcher. The game does that itself,
+// but Windows only lets it when the program in use has started it. Here that program is Edge, not the launcher.
+func gameToFront(lay layout, browser int) {
+	const keep = 0x4013 // leave its size, its place and the keyboard as they are, and do not wait for a busy game
+	for range 30 {
+		var inUse uint32
+		call(user32, "GetWindowThreadProcessId", call(user32, "GetForegroundWindow"), uintptr(unsafe.Pointer(&inUse)))
+		if int(inUse) != browser {
+			return // the game is in front already, or the player is doing something else
+		}
+		game := openWindows(lay, true, "")
+		for _, w := range game {
+			call(user32, "SetWindowPos", w, ^uintptr(0), 0, 0, 0, 0, keep) // above every other window
+			call(user32, "SetWindowPos", w, ^uintptr(1), 0, 0, 0, 0, keep) // and an ordinary window again, which leaves it in front
+		}
+		if len(game) > 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func quoted(args []string) string {
