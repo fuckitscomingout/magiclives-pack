@@ -1,0 +1,130 @@
+# FleshCraft launcher
+
+One program for Windows, macOS and Linux. It installs FleshCraft from files that are already on the computer, sets how
+much memory the game gets, and starts the game.
+
+**It uses the internet for one thing.** While it installs, it downloads the shader, Complementary Reimagined, from Modrinth
+(`shader.go`). Without the internet it installs everything else and the game starts without a shader. Opening the
+launcher and pressing PLAY make no connections: there is no update check, no server status and no server address in it.
+Minecraft itself is started by Prism Launcher, in a separate offline profile that cannot reach the internet either.
+
+## What a player sees
+
+| Screen | What it does |
+| --- | --- |
+| Home | PLAY, Memory, Options |
+| Install | installs from a `FleshCraft-Files` folder or zip next to the launcher, or from one chosen with Browse |
+| Memory | Automatic, 3, 4, 6 or 8 GB |
+| Options | start right away, full or calm motion, repair or update from files, open the game folder, Desktop icon, account, copy details |
+| Loading | the real start of the game, read from Prism's log and the game's log, with a Stop button |
+
+## What a new computer needs
+
+1. **`FleshCraft-Files`** next to the launcher: the mods and configs, Prism Launcher and Java 17. Make it with
+   `tools/make-kit.py` (it only reads and writes local files; run it with `--help`).
+2. **One sign-in with Microsoft in Prism.** Only Prism can do this, and it needs the internet once. The launcher opens
+   Prism for it and moves on by itself when it is done.
+3. **Minecraft's own files.** Prism fetches them from Mojang the first time the game is launched there. A kit made with
+   `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
+
+Two mods in the kit may not be passed on without their authors' permission: Xaero's Minimap and The Man From The Fog. A
+kit for your own computers is fine. Get the permissions, or leave the files out, before you publish one.
+
+**The shader is not in the kit, and must never be.** Its license (Complementary License Agreement 1.8, section 1.2) lets
+modpacks use it only through Modrinth or CurseForge, unmodified. The kit's list holds its Modrinth address and SHA-512,
+taken from `shaderpacks/complementary-reimagined.pw.toml`. The pack has no settings file for it either. A new install has
+it turned on in `config/oculus.properties`. If the file is missing, Oculus runs without a shader and leaves that setting
+alone, so the shader is on as soon as the file is there: after a repair with the internet, or from the game.
+
+An update adds the file but never changes the player's shader settings, and never removes anything from `shaderpacks`.
+
+Settings files that a player may have changed are kept (`preserve = true` in `index.toml`). One old default is changed
+once in an existing install: `transparency` in `config/wigo.json` goes from 0 to 50 (`clearPanels` in `kit.go`),
+at the first install or PLAY.
+
+## Where it installs
+
+| System | Folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\MagicLives` |
+| macOS | `~/Library/Application Support/MagicLives` |
+| Linux | `~/.local/share/FleshCraft` |
+
+These are the folders of the older launchers, so an existing install is taken over as it is.
+
+**The exception on Windows:** Java 17 only reads folder names whose letters belong to the alphabet Windows is set to. A
+player with a Russian user name on an English Windows has no such folder, so FleshCraft goes to a folder like
+`C:\ProgramData\MagicLives-1001` instead (`layout_windows.go`). The number is the player's own, and nobody else on the
+computer may open that folder, because Prism keeps the account's keys in it. If somebody else made a folder with that name
+first, the launcher does not use it. Java also unpacks parts of the game into the temporary folder, so for these players
+that one is `temp` in the same place (`startPrism` in `sys_windows.go`). An install that already has worlds is never moved.
+
+## Build and test
+
+    ./build.sh        # needs Go, Python 3, go-winres and rcodesign; writes dist/
+    go test ./...     # includes the checks that keep network code out of everything but shader.go
+
+The files are called `FleshCraft-Launcher*`, so they cannot be mistaken for the published `FleshCraft-Setup*` downloads.
+
+For scripts and tests:
+
+| Variable | Meaning |
+| --- | --- |
+| `ML_ROOT`, `ML_DESKTOP` | use this folder instead of the normal install folder / Desktop |
+| `ML_NO_GUI=install` or `play` | do the job without a window |
+| `ML_UI_PORT` | fixed port for the page |
+| `ML_NO_WEBVIEW2=1` (Windows), `ML_NO_WEBVIEW=1` (macOS) | use a browser window instead of the built-in one |
+| `ML_BROWSER_FLAGS` | extra options for that browser window |
+
+## How it fits together
+
+| File | Job |
+| --- | --- |
+| `launcher.go` | what the launcher is doing now, settings, error messages, log |
+| `kit.go` | `FleshCraft-Files`: find it, check every file by SHA-256, install, repair, update |
+| `shader.go` | download the shader from Modrinth during an install; the only file that may use the internet |
+| `engine.go` | unpack Prism and Java, write the game's settings |
+| `profile.go` | the offline profile (below) |
+| `launch.go` | start the game and follow the two logs for the loading bar |
+| `ui.go` | hands the page to our own window on 127.0.0.1; every request needs a secret made at start |
+| `window_*.go` | the window: WebView2 on Windows, WKWebView on macOS, a browser app window on Linux |
+| `message.go` | a message that has to work without the page, as one picture in the same look |
+| `nonetwork.go` | options that stop the browser engine from contacting anything by itself |
+
+**The offline profile** is a second Prism folder, `<install folder>/offline`. Its proxy is a dead end (`deadEnd` in
+`profile.go`: port 9 of this computer, on Windows the address 0.0.0.0), so whatever Prism tries by itself stops there.
+Its big folders are links to the ones the game already has: nothing is stored twice and the worlds are the same. It
+knows the player's name but holds no account keys. **Never delete it with `os.RemoveAll`:** the links lead to the
+player's worlds.
+
+**The page** is `assets/ui`. Everything you see is drawn in square cells about 3 screen pixels wide:
+
+- `glsl.js` has the shared parts. `bayer8` is the fixed 8 by 8 threshold pattern; `ramp` uses it to pick one of two
+  neighbouring colours for a cell. The pattern never moves, only the brightness under it does. That is why it reads as
+  a dithered picture and not as noise.
+- `scene.js` draws the flesh, the eye, the letters FLESH and CRAFT with their blood, and the throat. `veil.js` draws the
+  four screen changes, one small shader each. `pixel.js` draws everything that is written, the buttons and the loading
+  vein.
+- `glyphs.js` holds every letter as a finished pattern of dots, so text looks the same on every system.
+  `tools/make-glyphs.py` makes it from the fonts in `tools/fonts`: Redaction for titles, big numbers and the main button,
+  New Century Schoolbook Bold for sentences and Times Bold for small print. A letter that is not in the table, in a
+  folder's name for example, is cut to dots when it is needed (`letterOf` in `pixel.js`).
+- `plain.js` is the still version for a computer without WebGL2.
+- `keys.js` keeps a browser that serves as the window from opening its own search, print window, zoom, tabs and menus.
+- Motion can be full or calm (Options). Calm holds the eye and the blood still and fades from screen to screen. Until the
+  player chooses, it follows the system: calm when "Show animations in Windows" is off or "Reduce motion" is on on a Mac.
+
+**How to write something.** In `index.html`, give the element `data-px="text"`, `"small"` or `"title"`. `pixel.js` turns it
+into dots, and keeps the words for screen readers. Letters have three colours (`INK`), from white at the top to brown at
+the foot, and the dither pattern decides cell by cell between two neighbouring ones. The light that moves over FLESH
+CRAFT moves over them too (`glow`).
+
+## Rules
+
+- No network code outside `shader.go`, and no address but Modrinth's in it. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
+- No smooth text. The browser and the system would each draw letters in their own smooth way, so neither gets to write
+  anything: no fonts, no tooltips, no message boxes. `text_test.go` fails when one appears, or when a sentence is too long
+  for its place. Only the title bar and the window for choosing a file belong to the system.
+- Keep shaders cheap: a computer without a graphics card works through every branch for every cell.
+- The pack's own `README.md`, `MAC-GUIDE.md` and `README-hosting.txt` are part of the live pack. This folder is not
+  (`.packwizignore`).

@@ -5,202 +5,69 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
+	"io/fs"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // instance.cfg as Prism saves it on a real 1.1.x install
 const oldInstanceCfg = "[General]\nInstanceType=OneSix\nname=FleshCraft\niconKey=fleshcraft\nnotes=Updates itself every time you press Launch. Just play.\nOverrideCommands=true\nPreLaunchCommand=\\\"$INST_JAVA\\\" -jar packwiz-installer-bootstrap.jar -g https://raw.githubusercontent.com/fuckitscomingout/magiclives-pack/main/pack.toml\nOverrideMemory=true\nMinMemAlloc=2048\nMaxMemAlloc=6144\nLowMemWarning=false\nAutomaticJava=true\nOverrideConsole=true\nShowConsole=false\nShowConsoleOnError=true\nOverrideMiscellaneous=true\nJoinServerOnLaunch=true\nJoinServerOnLaunchAddress=15.235.4.37:25628\nConfigVersion=1.3\nJavaPath=C:/x/javaw.exe\ntotalTimePlayed=11810\n\n[UI]\nmods_Page\\Columns=\"AAAA\"\n"
 
-func TestRemoveAutoJoin(t *testing.T) {
-	out, changed := removeAutoJoin(oldInstanceCfg)
-	if !changed || strings.Contains(out, "JoinServerOnLaunch") {
-		t.Fatalf("join settings left:\n%s", out)
-	}
-	for _, keep := range []string{"JavaPath=C:/x/javaw.exe", "totalTimePlayed=11810", "[UI]", "mods_Page", "ConfigVersion=1.3"} {
-		if !strings.Contains(out, keep) {
-			t.Errorf("lost %q", keep)
-		}
-	}
-	if _, again := removeAutoJoin(out); again {
-		t.Error("second pass changed something")
-	}
-	crlf := strings.ReplaceAll(oldInstanceCfg, "\n", "\r\n")
-	out2, _ := removeAutoJoin(crlf)
-	if strings.Contains(out2, "JoinServer") || !strings.Contains(out2, "\r\n") {
-		t.Error("CRLF file not handled")
-	}
-}
+// ---- small helpers -------------------------------------------------------------------------------------------------
 
-func TestInstanceCfgUpgrade(t *testing.T) {
-	out := instanceCfg(oldInstanceCfg, 4096, packURLDefault)
-	if strings.Contains(out, "JoinServerOnLaunch") {
-		t.Fatal("join settings left")
-	}
-	if !strings.Contains(out, "MaxMemAlloc=4096") || strings.Count(out, "MaxMemAlloc=") != 1 {
-		t.Error("memory not set once")
-	}
-	if !strings.Contains(out, "PreLaunchCommand=\\\"$INST_JAVA\\\" -jar packwiz-installer-bootstrap.jar -g "+packURLDefault) {
-		t.Errorf("pre-launch command wrong:\n%s", out)
-	}
-	ui := strings.Index(out, "[UI]")
-	if ui < 0 || strings.Index(out, "MaxMemAlloc=") > ui {
-		t.Error("General keys must stay before [UI]")
-	}
-}
-
-func TestInstanceCfgFresh(t *testing.T) {
-	out := instanceCfg("", 6144, "https://example.test/pack.toml")
-	for _, want := range []string{"InstanceType=OneSix", "name=FleshCraft", "iconKey=fleshcraft",
-		"PreLaunchCommand=\"$INST_JAVA\" -jar packwiz-installer-bootstrap.jar -g https://example.test/pack.toml", "MaxMemAlloc=6144", "AutomaticJava=true"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("missing %q in\n%s", want, out)
-		}
-	}
-	if strings.Contains(out, "Join") {
-		t.Error("fresh instance must not join a server")
-	}
-}
-
-func TestSetCfgSections(t *testing.T) {
-	in := "[General]\nA=1\n\n[UI]\nB=2\n"
-	out := setCfg(in, "C", "3")
-	if out != "[General]\nA=1\nC=3\n\n[UI]\nB=2\n" {
-		t.Errorf("got %q", out)
-	}
-	if setCfg(out, "B", "9") == out {
-		t.Error("B in [UI] must not be edited; a General B must be added")
-	}
-	if got := setCfg("A=1\n", "A", "2"); got != "A=2\n" {
-		t.Errorf("got %q", got)
-	}
-}
-
-func TestServersDat(t *testing.T) {
-	newB, _ := base64.StdEncoding.DecodeString(serversNewB64)
-	oldB, _ := base64.StdEncoding.DecodeString(serversOldB64)
-	if !bytes.Contains(newB, []byte("FleshCraft")) || !bytes.Contains(newB, []byte(serverAddr)) {
-		t.Fatal("new servers.dat should name FleshCraft at the server address")
-	}
-	if out, backup, write := serversDat(nil, false); !write || backup || !bytes.Equal(out, newB) {
-		t.Error("missing file: write the FleshCraft entry")
-	}
-	if out, backup, write := serversDat(oldB, true); !write || !backup || !bytes.Equal(out, newB) {
-		t.Error("old MagicLives default: back up and replace")
-	}
-	custom := append(append([]byte{}, newB...), 1, 2, 3)
-	if _, _, write := serversDat(custom, true); write {
-		t.Error("a player's own list must be kept")
-	}
-}
-
-func TestParsePackToml(t *testing.T) {
-	p := parsePackToml([]byte("name = \"FleshCraft\"\nauthor = \"x\"\nversion = \"0.9\"\npack-format = \"packwiz:1.1.0\"\n\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\n\n[versions]\nforge = \"47.4.26\"\nminecraft = \"1.20.1\"\n"))
-	if p != (packInfo{"FleshCraft", "0.9", "1.20.1", "47.4.26"}) {
-		t.Errorf("got %+v", p)
-	}
-}
-
-func TestPickPrismAsset(t *testing.T) {
-	api := []byte("{\"tag_name\":\"11.2.0\",\"assets\":[{\"name\":\"PrismLauncher-Windows-MinGW-w64-Setup-11.2.0.exe\",\"browser_download_url\":\"u0\"},{\"name\":\"PrismLauncher-Windows-MinGW-w64-Portable-11.2.0.zip\",\"browser_download_url\":\"u1\",\"digest\":\"sha256:abcd\",\"size\":5},{\"name\":\"PrismLauncher-macOS-11.2.0.zip\",\"browser_download_url\":\"u2\"}]}")
-	a, err := pickPrismAsset(api, "windows-amd64")
-	if err != nil || a.URL != "u1" || a.SHA256 != "abcd" || a.Version != "11.2.0" {
-		t.Errorf("windows: %+v %v", a, err)
-	}
-	if a, _ := pickPrismAsset(api, "darwin"); a.URL != "u2" {
-		t.Errorf("mac: %+v", a)
-	}
-	if fb := fallbackPrismAsset("windows-amd64"); fb.URL != "https://github.com/PrismLauncher/PrismLauncher/releases/download/11.1.1/PrismLauncher-Windows-MinGW-w64-Portable-11.1.1.zip" {
-		t.Errorf("fallback %s", fb.URL)
-	}
-}
-
-func TestNewerVersion(t *testing.T) {
-	cases := []struct {
-		a, b string
-		want bool
-	}{{"1.1.2", "1.1.1", true}, {"1.1.1", "1.1.2", false}, {"1.1.10", "1.1.9", true}, {"1.2", "1.1.9", true}, {"1.1.2", "1.1.2", false}}
-	for _, c := range cases {
-		if newerVersion(c.a, c.b) != c.want {
-			t.Errorf("%s > %s should be %v", c.a, c.b, c.want)
+func has(t *testing.T, text string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		if !strings.Contains(text, w) {
+			t.Errorf("missing %q in\n%s", w, text)
 		}
 	}
 }
 
-func TestParseManifest(t *testing.T) {
-	b := []byte("{\"version\":\"1.1.1\",\"windows\":{\"url\":\"https://x/FleshCraft-Setup.exe\",\"sha256\":\"2b91\",\"size\":8523264},\"mac\":{\"url\":\"https://x/mac.zip\",\"sha256\":\"2a40\",\"size\":6448308},\"linux\":{\"url\":\"https://x/l\",\"sha256\":\"dc3b\",\"size\":6375}}")
-	m, err := parseManifest(b)
-	if err != nil || m.Version != "1.1.1" || m.Windows.Size != 8523264 || m.Mac.SHA256 != "2a40" || m.Linux.URL != "https://x/l" {
-		t.Errorf("%+v %v", m, err)
-	}
-}
-
-func TestPrismArgsNeverJoin(t *testing.T) {
-	lay := windowsLayout("C:\\Users\\a\\AppData\\Local", "")
-	for _, acct := range []bool{true, false} {
-		a := strings.Join(prismArgs(lay, acct), " ")
-		if strings.Contains(a, "--server") || strings.Contains(a, "-s ") || strings.Contains(a, serverAddr) {
-			t.Fatalf("args join a server: %s", a)
-		}
-		if acct && !strings.Contains(a, "--launch "+instanceFolder) {
-			t.Errorf("should launch the instance: %s", a)
+func hasNot(t *testing.T, text string, bad ...string) {
+	t.Helper()
+	for _, w := range bad {
+		if strings.Contains(text, w) {
+			t.Errorf("must not contain %q:\n%s", w, text)
 		}
 	}
 }
 
-func TestLayouts(t *testing.T) {
-	w := windowsLayout("C:\\Users\\a\\AppData\\Local", "")
-	if w.Root != "C:\\Users\\a\\AppData\\Local\\MagicLives" || w.PrismExe != "C:\\Users\\a\\AppData\\Local\\MagicLives\\Prism\\prismlauncher.exe" ||
-		w.Inst != "C:\\Users\\a\\AppData\\Local\\MagicLives\\Prism\\instances\\MagicLives" || w.Starter != "C:\\Users\\a\\AppData\\Local\\MagicLives\\FleshCraft.exe" {
-		t.Errorf("windows layout %+v", w)
-	}
-	m := macLayout("/Users/a", "")
-	if m.Root != "/Users/a/Library/Application Support/MagicLives" || m.PrismApp != "/Users/a/Library/Application Support/MagicLives/Prism Launcher.app" ||
-		m.Data != "/Users/a/Library/Application Support/MagicLives/PrismData" || m.Starter != "/Users/a/Library/Application Support/MagicLives/fleshcraft-launcher" ||
-		m.Inst != "/Users/a/Library/Application Support/MagicLives/PrismData/instances/MagicLives" {
-		t.Errorf("mac layout %+v", m)
-	}
-	if a := strings.Join(prismArgsFor("darwin", m, true), " "); a != "-d /Users/a/Library/Application Support/MagicLives/PrismData --launch MagicLives" {
-		t.Errorf("mac args %q", a)
-	}
-}
-
-func TestMacStarterScript(t *testing.T) {
-	s := starterScript(macLayout("/Users/o'neil", ""))
-	if strings.Contains(s, "--server") || strings.Contains(s, serverAddr) {
-		t.Fatal("starter joins a server")
-	}
-	for _, want := range []string{"#!/bin/bash\n", "made by FleshCraft Setup", "exec \"$L\" --play", "--launch MagicLives", "L='/Users/o'\\''neil/Library/Application Support/MagicLives/fleshcraft-launcher'"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("missing %q in\n%s", want, s)
-		}
-	}
-}
-
-func TestDownloadChecksum(t *testing.T) {
-	body := []byte("hello launcher")
-	sum := sha256.Sum256(body)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }))
-	defer srv.Close()
-	dir := t.TempDir()
-	st := newState("setup")
-	if err := download(st, srv.URL, filepath.Join(dir, "a"), hex.EncodeToString(sum[:]), nil); err != nil {
+func put(t *testing.T, text string, path ...string) {
+	t.Helper()
+	p := filepath.Join(path...)
+	os.MkdirAll(filepath.Dir(p), 0o755)
+	if err := os.WriteFile(p, []byte(text), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := download(st, srv.URL, filepath.Join(dir, "b"), strings.Repeat("0", 64), nil); err == nil || fileExists(filepath.Join(dir, "b")) {
-		t.Fatal("bad checksum must fail and leave no file")
-	}
+}
+
+// home gives a test its own empty FleshCraft folder and Desktop.
+func home(t *testing.T) *launcher {
+	root := t.TempDir()
+	t.Setenv("ML_ROOT", root)
+	t.Setenv("ML_DESKTOP", filepath.Join(root, "desk"))
+	os.MkdirAll(filepath.Join(root, "desk"), 0o755)
+	l := newLauncher()
+	t.Cleanup(func() {
+		if l.logFile != nil {
+			l.logFile.Close() // Windows cannot delete an open file
+		}
+	})
+	return l
 }
 
 func zipOf(t *testing.T, files map[string]string, modes map[string]os.FileMode) []byte {
@@ -220,192 +87,682 @@ func zipOf(t *testing.T, files map[string]string, modes map[string]os.FileMode) 
 	return buf.Bytes()
 }
 
-func TestBinFromZipAndUnzip(t *testing.T) {
-	z := zipOf(t, map[string]string{
-		"FleshCraft Setup.app/Contents/Info.plist":             "plist",
-		"FleshCraft Setup.app/Contents/MacOS/FleshCraft Setup": "BINARY",
-		"FleshCraft Setup.app/Contents/Frameworks/Current":     "A",
-	}, map[string]os.FileMode{
-		"FleshCraft Setup.app/Contents/MacOS/FleshCraft Setup": 0o755,
-		"FleshCraft Setup.app/Contents/Frameworks/Current":     os.ModeSymlink | 0o777,
-	})
-	b, err := binFromZip(z)
-	if err != nil || string(b) != "BINARY" {
-		t.Fatalf("%q %v", b, err)
-	}
-	dir := t.TempDir()
-	zp := filepath.Join(dir, "u.zip")
-	os.WriteFile(zp, z, 0o644)
-	if err := unzipTo(zp, filepath.Join(dir, "out"), ""); err != nil {
-		t.Fatal(err)
-	}
-	if runtime.GOOS == "windows" {
-		return // no exec bits or symlinks there; unzipTo is only used for app bundles on macOS
-	}
-	fi, err := os.Stat(filepath.Join(dir, "out", "FleshCraft Setup.app", "Contents", "MacOS", "FleshCraft Setup"))
-	if err != nil || fi.Mode().Perm()&0o100 == 0 {
-		t.Error("program must stay executable")
-	}
-	if tgt, err := os.Readlink(filepath.Join(dir, "out", "FleshCraft Setup.app", "Contents", "Frameworks", "Current")); err != nil || tgt != "A" {
-		t.Errorf("symlink not kept: %q %v", tgt, err)
-	}
+type tarEntry struct {
+	name, body, link string
+	kind             byte
 }
 
-func TestUIPage(t *testing.T) {
-	for _, bad := range []string{"joins the server", "joined automatically", "straight into the FleshCraft server", "Server list", "Multiplayer", "15.235.4.37", "d-ip", "PebbleHost", "luvyu2", "server", "Server"} {
-		if bytes.Contains(indexHTML, []byte(bad)) {
-			t.Fatalf("the page still contains server/connect UI text: %q", bad)
-		}
-	}
-	st := newState("setup")
-	u, err := serveUI(st)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp, err := http.Get(strings.Replace(u.url, "/?mode=setup", "/state", 1))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m map[string]any
-	json.NewDecoder(resp.Body).Decode(&m)
-	resp.Body.Close()
-	if _, ok := m["server"]; ok {
-		t.Error("state should not expose server")
-	}
-	for _, k := range []string{"phase", "step", "percent", "status", "launcher", "ramTotalMB", "ramAutoMB", "installed", "firstSignIn"} {
-		if _, ok := m[k]; !ok {
-			t.Errorf("state lacks %s", k)
-		}
-	}
-	if m["launcher"] != launcherVersion {
-		t.Errorf("launcher version %v", m["launcher"])
-	}
-	page, _ := http.Get(strings.Replace(u.url, "/?mode=setup", "/", 1))
-	pb, _ := io.ReadAll(page.Body)
-	if !bytes.Contains(pb, []byte("FleshCraft pack")) || !bytes.Contains(pb, []byte("Desktop icon")) {
-		t.Error("page not served")
-	}
-}
-
-// TestSetupEndToEnd installs into a temp folder against a local fake GitHub and checks every file setup writes,
-// then upgrades a 1.1.x-style install and checks that the join settings are gone.
-func TestSetupEndToEnd(t *testing.T) {
-	var tgz bytes.Buffer
-	gz := gzip.NewWriter(&tgz)
+func tgzOf(entries ...tarEntry) []byte {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
-	for _, f := range []struct{ n, b string }{{"PrismLauncher", "#!/bin/sh\n"}, {"portable.txt", ""}} {
-		tw.WriteHeader(&tar.Header{Name: f.n, Mode: 0o755, Size: int64(len(f.b)), Typeflag: tar.TypeReg})
-		io.WriteString(tw, f.b)
+	for _, e := range entries {
+		if e.kind == 0 {
+			e.kind = tar.TypeReg
+		}
+		tw.WriteHeader(&tar.Header{Name: e.name, Mode: 0o755, Size: int64(len(e.body)), Typeflag: e.kind, Linkname: e.link})
+		io.WriteString(tw, e.body)
 	}
 	tw.Close()
 	gz.Close()
-	jar := zipOf(t, map[string]string{"META-INF/MANIFEST.MF": "Manifest-Version: 1.0\n"}, nil)
-	mux := http.NewServeMux()
-	var srv *httptest.Server
-	pzip := zipOf(t, map[string]string{"prismlauncher.exe": "MZ", "portable.txt": ""}, nil)
-	mux.HandleFunc("/api", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, "{\"tag_name\":\"11.1.1\",\"assets\":[{\"name\":\"PrismLauncher-Linux-Qt6-Portable-11.1.1.tar.gz\",\"browser_download_url\":\"%s/prism.tgz\"},{\"name\":\"PrismLauncher-Windows-MinGW-w64-Portable-11.1.1.zip\",\"browser_download_url\":\"%s/prism.zip\"}]}", srv.URL, srv.URL)
-	})
-	mux.HandleFunc("/prism.tgz", func(w http.ResponseWriter, r *http.Request) { w.Write(tgz.Bytes()) })
-	mux.HandleFunc("/prism.zip", func(w http.ResponseWriter, r *http.Request) { w.Write(pzip) })
-	mux.HandleFunc("/pack.toml", func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, "name = \"FleshCraft\"\nversion = \"0.9\"\n[versions]\nforge = \"47.4.26\"\nminecraft = \"1.20.1\"\n")
-	})
-	mux.HandleFunc("/jar", func(w http.ResponseWriter, r *http.Request) { w.Write(jar) })
-	srv = httptest.NewServer(mux)
-	defer srv.Close()
-	bootstrapLatest, installerLatest = srv.URL+"/jar", srv.URL+"/jar"
-	root := t.TempDir()
-	t.Setenv("ML_ROOT", root)
-	t.Setenv("ML_PRISM_API", srv.URL+"/api")
-	t.Setenv("ML_PACK_URL", srv.URL+"/pack.toml")
-	t.Setenv("ML_DESKTOP", filepath.Join(root, "desk"))
-	os.MkdirAll(filepath.Join(root, "desk"), 0o755)
-	st := newState("setup")
-	if err := runSetup(st, 4096); err != nil {
-		t.Fatal(err)
+	return buf.Bytes()
+}
+
+// makeKit writes a small but complete kit for this system into a folder.
+func makeTestKit(t *testing.T, dir, version string, files map[string]string) {
+	t.Helper()
+	engine, java := "engine/prism.zip", "java/java.zip"
+	all := map[string]string{}
+	switch runtime.GOOS {
+	case "windows":
+		all[engine] = string(zipOf(t, map[string]string{"prismlauncher.exe": "MZ " + version, "share/a.txt": "a"}, nil))
+		all[java] = string(zipOf(t, map[string]string{"jdk-17/bin/javaw.exe": "MZ", "jdk-17/release": `JAVA_VERSION="17.0.1"`}, nil))
+	case "darwin":
+		all[engine] = string(zipOf(t, map[string]string{"Prism Launcher.app/Contents/MacOS/prismlauncher": "x"}, map[string]os.FileMode{"Prism Launcher.app/Contents/MacOS/prismlauncher": 0o755}))
+		java = "java/java.tar.gz"
+		all[java] = string(tgzOf(tarEntry{name: "jdk-17/Contents/Home/bin/java", body: "x"}, tarEntry{name: "jdk-17/Contents/Home/release", body: `JAVA_VERSION="17.0.1"`}))
+	default:
+		engine, java = "engine/prism.tar.gz", "java/java.tar.gz"
+		all[engine] = string(tgzOf(tarEntry{name: "PrismLauncher", body: "#!/bin/sh\n# " + version + "\n"}, tarEntry{name: "portable.txt"}))
+		all[java] = string(tgzOf(tarEntry{name: "jdk-17/bin/java", body: "#!/bin/sh\n"}, tarEntry{name: "jdk-17/release", body: `JAVA_VERSION="17.0.1"`}))
 	}
-	st.closeLog()
-	lay := getLayout()
-	cfg := readText(filepath.Join(lay.Inst, "instance.cfg"))
-	if strings.Contains(cfg, "Join") || !strings.Contains(cfg, "MaxMemAlloc=4096") || !strings.Contains(cfg, srv.URL+"/pack.toml") {
-		t.Errorf("instance.cfg:\n%s", cfg)
+	for p, b := range files {
+		all[p] = b
 	}
-	if mmc := readText(filepath.Join(lay.Inst, "mmc-pack.json")); !strings.Contains(mmc, "\"version\": \"47.4.26\"") {
-		t.Errorf("mmc-pack.json:\n%s", mmc)
+	list := kitList{Format: 1, Version: version, Minecraft: "1.20.1", Forge: "47.4.26", Keep: []string{"config/mine.toml"},
+		Engine: map[string]kitPart{platformKey(): {engine, version}}, Java: map[string]kitPart{javaKey: {java, "17.0.1"}}}
+	for p, b := range all {
+		s := newSHA()
+		io.WriteString(s, b)
+		list.Files = append(list.Files, kitFile{p, int64(len(b)), s.hex()})
+		put(t, b, dir, p)
 	}
-	sd, _ := os.ReadFile(filepath.Join(lay.MC, "servers.dat"))
-	if !bytes.Contains(sd, []byte("FleshCraft")) {
-		t.Error("servers.dat missing")
+	b, _ := json.Marshal(list)
+	put(t, string(b), dir, kitListFile)
+}
+
+// ---- Prism's settings files ----------------------------------------------------------------------------------------
+
+func TestRemoveAutoJoin(t *testing.T) {
+	out, changed := removeAutoJoin(oldInstanceCfg)
+	if !changed {
+		t.Error("nothing removed")
 	}
-	pcfg := readText(filepath.Join(lay.Data, "prismlauncher.cfg"))
-	for _, want := range []string{"SelectedInstance=MagicLives", "AutomaticJavaDownload=true", "Analytics=false"} {
-		if !strings.Contains(pcfg, want) {
-			t.Errorf("prismlauncher.cfg lacks %s", want)
+	hasNot(t, out, "JoinServerOnLaunch", "15.235.4.37")
+	has(t, out, "JavaPath=C:/x/javaw.exe", "totalTimePlayed=11810", "[UI]", "mods_Page", "ConfigVersion=1.3")
+	if _, again := removeAutoJoin(out); again {
+		t.Error("second pass changed something")
+	}
+	crlf, _ := removeAutoJoin(strings.ReplaceAll(oldInstanceCfg, "\n", "\r\n"))
+	hasNot(t, crlf, "JoinServer")
+	has(t, crlf, "\r\n")
+}
+
+func TestInstanceCfgUsesNoNetwork(t *testing.T) {
+	java := `/opt/Jörg's "Java"/bin/java`
+	for name, old := range map[string]string{"old install": oldInstanceCfg, "fresh": ""} {
+		out := instanceCfg(old, 4096, java)
+		hasNot(t, out, "http", "packwiz", "JoinServer", "15.235.4.37")
+		has(t, out, "PreLaunchCommand=\n", "OverrideCommands=true\n", "AutomaticJava=false\n", "name=FleshCraft\n", "MaxMemAlloc=4096\n", `JavaPath="/opt/Jörg's \"Java\"/bin/java"`)
+		if strings.Count(out, "MaxMemAlloc=") != 1 {
+			t.Errorf("%s: memory not set once:\n%s", name, out)
 		}
 	}
-	for _, f := range []string{"packwiz-installer-bootstrap.jar", "packwiz-installer.jar", "options.txt"} {
-		if !fileExists(filepath.Join(lay.MC, f)) {
-			t.Errorf("%s missing", f)
-		}
-	}
-	if runtime.GOOS == "windows" {
-		for _, p := range []string{filepath.Join(root, "desk", "FleshCraft.lnk"), lay.Starter, filepath.Join(root, "FleshCraft.ico")} {
-			if !fileExists(p) {
-				t.Errorf("%s missing", p)
-			}
-		}
-		if tg := lnkTarget(filepath.Join(root, "desk", "FleshCraft.lnk")); !strings.EqualFold(tg, lay.Starter) {
-			t.Errorf("shortcut points to %q", tg)
-		}
-	}
-	if !strings.Contains(readText(filepath.Join(root, "setup-log.txt")), "FleshCraft is installed!") {
-		t.Error("setup log incomplete")
-	}
-	// upgrade: an old install that joins the server, started from the icon
-	os.WriteFile(filepath.Join(lay.Inst, "instance.cfg"), []byte(oldInstanceCfg), 0o644)
-	t.Setenv("ML_NO_LAUNCH", "1")
-	t.Setenv("ML_NO_SELFUPDATE", "1")
-	ps := newState("play")
-	if err := runPlay(ps, true); err != nil {
-		t.Fatal(err)
-	}
-	ps.closeLog()
-	if cfg := readText(filepath.Join(lay.Inst, "instance.cfg")); strings.Contains(cfg, "JoinServer") || !strings.Contains(cfg, "totalTimePlayed=11810") {
-		t.Errorf("upgrade did not clean instance.cfg:\n%s", cfg)
-	}
-	// running setup again over the upgraded install keeps the player's server list
-	os.WriteFile(filepath.Join(lay.MC, "servers.dat"), []byte("mine"), 0o644)
-	s2 := newState("setup")
-	if err := runSetup(s2, 0); err != nil {
-		t.Fatal(err)
-	}
-	s2.closeLog()
-	if b, _ := os.ReadFile(filepath.Join(lay.MC, "servers.dat")); string(b) != "mine" {
-		t.Error("player's server list overwritten")
-	}
-	if cfg := readText(filepath.Join(lay.Inst, "instance.cfg")); !strings.Contains(cfg, "MaxMemAlloc=6144") {
-		t.Errorf("RAM from the existing install should be kept when Auto is picked:\n%s", cfg)
+	out := instanceCfg(oldInstanceCfg, 4096, "")
+	if strings.Index(out, "MaxMemAlloc=") > strings.Index(out, "[UI]") {
+		t.Error("General keys must stay before [UI]")
 	}
 }
 
-// TestSelfUpdateCheck: an older launcher.json is ignored, a newer one is offered.
-func TestSelfUpdateCheck(t *testing.T) {
-	ver := "1.1.1"
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, "{\"version\":\"%s\",\"windows\":{\"url\":\"w\"},\"mac\":{\"url\":\"m\"},\"linux\":{\"url\":\"l\"}}", ver)
-	}))
-	defer srv.Close()
-	t.Setenv("ML_UPDATE_URL", srv.URL)
-	if _, ok := checkLauncherUpdate(newState("play")); ok {
-		t.Error("1.1.1 is older than this launcher")
+func TestSetCfgSections(t *testing.T) {
+	out := setCfg("[General]\nA=1\n\n[UI]\nB=2\n", "C", "3")
+	if out != "[General]\nA=1\nC=3\n\n[UI]\nB=2\n" {
+		t.Errorf("got %q", out)
 	}
-	ver = "1.1.4"
-	if _, ok := checkLauncherUpdate(newState("play")); !ok {
-		t.Error("1.1.4 should be offered")
+	if setCfg(out, "B", "9") == out {
+		t.Error("B in [UI] must not be edited; a General B must be added")
 	}
-	t.Setenv("ML_SELFUPDATED", "1")
-	if _, ok := checkLauncherUpdate(newState("play")); ok {
-		t.Error("no second update right after a restart")
+	if got := setCfg("A=1\n", "A", "2"); got != "A=2\n" {
+		t.Errorf("got %q", got)
 	}
+}
+
+func TestMemory(t *testing.T) {
+	for total, want := range map[int]int{4096: 3072, 8000: 4096, 16384: 6144} {
+		if got := autoRAM(total); got != want {
+			t.Errorf("%d MB: got %d, want %d", total, got, want)
+		}
+	}
+	if memoryOf(oldInstanceCfg, 16384) != 0 || memoryOf(strings.Replace(oldInstanceCfg, "6144", "8192", 1), 16384) != 8192 {
+		t.Error("the memory of an earlier launcher is not taken over")
+	}
+}
+
+func TestLayouts(t *testing.T) {
+	w := windowsLayout("C:\\Users\\a\\AppData\\Local", "")
+	if w.Root != "C:\\Users\\a\\AppData\\Local\\MagicLives" || w.PrismExe != "C:\\Users\\a\\AppData\\Local\\MagicLives\\Prism\\prismlauncher.exe" ||
+		w.Inst != "C:\\Users\\a\\AppData\\Local\\MagicLives\\Prism\\instances\\MagicLives" || w.Starter != "C:\\Users\\a\\AppData\\Local\\MagicLives\\FleshCraft.exe" {
+		t.Errorf("windows layout %+v", w)
+	}
+	m := macLayout("/Users/a", "")
+	if m.Root != "/Users/a/Library/Application Support/MagicLives" || m.PrismApp != "/Users/a/Library/Application Support/MagicLives/Prism Launcher.app" ||
+		m.Data != "/Users/a/Library/Application Support/MagicLives/PrismData" || m.Starter != "/Users/a/Library/Application Support/MagicLives/fleshcraft-launcher" ||
+		m.Inst != "/Users/a/Library/Application Support/MagicLives/PrismData/instances/MagicLives" {
+		t.Errorf("mac layout %+v", m)
+	}
+}
+
+func TestMacStarterScript(t *testing.T) {
+	s := starterScript(macLayout("/Users/o'neil", ""))
+	has(t, s, "#!/bin/bash\n", "made by FleshCraft Setup", "exec \"$L\" --play", "L='/Users/o'\\''neil/Library/Application Support/MagicLives/fleshcraft-launcher'",
+		`R="$(cd "$(dirname "$0")/../Resources" && pwd)"`, `"$R/window.js" "file://${R// /%20}/missing.html" FleshCraft 1180 740`)
+	hasNot(t, s, "--server", "--launch", "Prism", "http")
+}
+
+// ---- unpacking -----------------------------------------------------------------------------------------------------
+
+func TestUnzipKeepsProgramsAndLinks(t *testing.T) {
+	const prog, link = "X.app/Contents/MacOS/X", "X.app/Contents/Frameworks/Current"
+	dir := t.TempDir()
+	put(t, string(zipOf(t, map[string]string{prog: "BINARY", link: "A", "../evil": "no", "C:/evil": "no"}, map[string]os.FileMode{prog: 0o755, link: os.ModeSymlink | 0o777})), dir, "u.zip")
+	if err := unzipTo(filepath.Join(dir, "u.zip"), filepath.Join(dir, "out"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if fileExists(filepath.Join(dir, "evil")) || fileExists(filepath.Join(dir, "out", "evil")) {
+		t.Error("wrote outside its folder")
+	}
+	if runtime.GOOS == "windows" {
+		return // no exec bits or symlinks there
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "out", prog)); err != nil || fi.Mode().Perm()&0o100 == 0 {
+		t.Error("the program must stay executable")
+	}
+	if to, _ := os.Readlink(filepath.Join(dir, "out", link)); to != "A" {
+		t.Errorf("link lost: %q", to)
+	}
+}
+
+func TestUntarKeepsHardLinks(t *testing.T) {
+	dir := t.TempDir()
+	put(t, string(tgzOf(tarEntry{name: "./sharun", body: "PROGRAM"}, tarEntry{name: "./bin/", kind: tar.TypeDir}, tarEntry{name: "./bin/prismlauncher", link: "./sharun", kind: tar.TypeLink}, tarEntry{name: "../evil", body: "no"})), dir, "p.tar.gz")
+	for i := 0; i < 2; i++ { // the second time over an existing copy
+		if err := untarGz(filepath.Join(dir, "p.tar.gz"), filepath.Join(dir, "out")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := readText(filepath.Join(dir, "out", "bin", "prismlauncher")); got != "PROGRAM" {
+		t.Errorf("the hard link was dropped: %q", got)
+	}
+	if fileExists(filepath.Join(dir, "evil")) {
+		t.Error("wrote outside its folder")
+	}
+}
+
+// ---- installing from files on this computer ------------------------------------------------------------------------
+
+func TestInstallFromFolderAndZip(t *testing.T) {
+	files := map[string]string{"pack/mods/flesh-1.jar": "flesh one", "pack/config/mine.toml": "from the kit", "pack/config/fixed.toml": "one"}
+	for _, zipped := range []bool{false, true} {
+		l := home(t)
+		src := filepath.Join(l.lay.Root, "src", kitFolder)
+		makeTestKit(t, src, "12.0.0", files)
+		if zipped {
+			all := map[string]string{}
+			filepath.WalkDir(src, func(p string, d fs.DirEntry, _ error) error {
+				if rel, _ := filepath.Rel(filepath.Dir(src), p); !d.IsDir() {
+					all[filepath.ToSlash(rel)] = readText(p)
+				}
+				return nil
+			})
+			src += "-9.zip"
+			put(t, string(zipOf(t, all, nil)), src)
+		}
+		if err := l.useKit(src); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.install(); err != nil {
+			t.Fatal(err)
+		}
+		l.look()
+		lay := l.lay
+		if !l.ready || findJava(lay) == "" || readText(filepath.Join(lay.MC, "mods", "flesh-1.jar")) != "flesh one" {
+			t.Fatalf("zip=%v: not installed (ready %v, java %q)", zipped, l.ready, findJava(lay))
+		}
+		cfg := readText(filepath.Join(lay.Inst, "instance.cfg"))
+		has(t, cfg, "PreLaunchCommand=\n", "AutomaticJava=false", "JavaPath=")
+		hasNot(t, cfg+readText(filepath.Join(lay.Data, "prismlauncher.cfg")), "http", "Join")
+		has(t, readText(filepath.Join(lay.Inst, "mmc-pack.json")), `"version": "47.4.26"`)
+		if fileExists(filepath.Join(lay.MC, "servers.dat")) {
+			t.Error("a server list was written")
+		}
+		if l.needs != "game" {
+			t.Errorf("without Minecraft's own files the launcher must say so, got %q", l.needs)
+		}
+		if !fileExists(filepath.Join(l.lay.Root, "desk", desktopIconName)) || !l.icon {
+			t.Error("no Desktop icon")
+		}
+		has(t, readText(filepath.Join(lay.Root, "setup-log.txt")), "FleshCraft 12.0.0 is installed")
+	}
+}
+
+func TestUpdateKeepsWhatIsThePlayers(t *testing.T) {
+	l := home(t)
+	first, second := filepath.Join(l.lay.Root, "one"), filepath.Join(l.lay.Root, "two")
+	makeTestKit(t, first, "12.0.0", map[string]string{"pack/mods/flesh-1.jar": "flesh one", "pack/mods/old.jar": "old", "pack/config/mine.toml": "kit 1", "pack/config/fixed.toml": "one"})
+	makeTestKit(t, second, "12.0.1", map[string]string{"pack/mods/flesh-2.jar": "flesh two", "pack/config/mine.toml": "kit 2", "pack/config/fixed.toml": "two"})
+	install := func(p string) {
+		t.Helper()
+		k, err := readKit(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.kit = k
+		if err := l.install(); err != nil {
+			t.Fatal(err)
+		}
+		l.look()
+	}
+	install(first)
+	mc := l.lay.MC
+	put(t, "my settings", mc, "config", "mine.toml")
+	put(t, "changed", mc, "config", "fixed.toml")
+	put(t, "my mod", mc, "mods", "my-own.jar")
+	put(t, "my world", mc, "saves", "World", "level.dat")
+	put(t, "my servers", mc, "servers.dat")
+	install(second)
+	for p, want := range map[string]string{"config/mine.toml": "my settings", "config/fixed.toml": "two", "mods/my-own.jar": "my mod", "saves/World/level.dat": "my world",
+		"servers.dat": "my servers", "mods/flesh-2.jar": "flesh two", "mods/flesh-1.jar": "", "mods/old.jar": ""} {
+		if got := readText(filepath.Join(mc, filepath.FromSlash(p))); got != want {
+			t.Errorf("%s: got %q, want %q", p, got, want)
+		}
+	}
+	if readText(filepath.Join(l.lay.Root, "replaced", "mods", "flesh-1.jar")) != "flesh one" {
+		t.Error("a replaced mod must be kept aside, not deleted")
+	}
+	if runtime.GOOS == "linux" {
+		has(t, readText(l.lay.PrismExe), "12.0.1") // the newer engine was unpacked over the older one
+	}
+}
+
+func TestTakesOverAnInstallFromTheOldLauncher(t *testing.T) {
+	l := home(t)
+	put(t, oldInstanceCfg, l.lay.Inst, "instance.cfg")
+	put(t, "old flesh", l.lay.MC, "mods", "flesh-0.jar")
+	put(t, "mine", l.lay.MC, "mods", "my-own.jar")
+	put(t, `{"cachedFiles":{"mods/flesh.pw.toml":{"cachedLocation":"mods/flesh-0.jar"},"README.md":{"cachedLocation":"README.md"},"x":{"cachedLocation":"../../outside"}}}`, l.lay.MC, "packwiz.json")
+	put(t, "read me", l.lay.MC, "README.md")
+	makeTestKit(t, filepath.Join(l.lay.Root, kitFolder), "12.0.0", map[string]string{"pack/mods/flesh-1.jar": "new flesh"})
+	l.look()
+	if l.kit != nil {
+		t.Error("looked for the kit before the window was there to stand behind the question macOS may ask")
+	}
+	l.json() // the window asks how things are
+	if l.kit == nil {
+		t.Fatal("a kit in the FleshCraft folder must be found by itself")
+	}
+	if err := l.install(); err != nil {
+		t.Fatal(err)
+	}
+	mods, _ := filepath.Glob(filepath.Join(l.lay.MC, "mods", "*"))
+	if len(mods) != 2 || fileExists(filepath.Join(l.lay.MC, "mods", "flesh-0.jar")) {
+		t.Errorf("mods: %v", mods)
+	}
+	cfg := readText(filepath.Join(l.lay.Inst, "instance.cfg"))
+	has(t, cfg, "totalTimePlayed=11810", "PreLaunchCommand=\n")
+	hasNot(t, cfg, "packwiz", "JoinServer")
+}
+
+func TestBadKits(t *testing.T) {
+	l := home(t)
+	dir := filepath.Join(l.lay.Root, kitFolder)
+	makeTestKit(t, dir, "12.0.0", map[string]string{"pack/mods/a.jar": "right"})
+	use := func() error {
+		k, err := readKit(dir)
+		if err != nil {
+			return err
+		}
+		l.kit = k
+		return l.install()
+	}
+	put(t, "wrong", dir, "pack", "mods", "a.jar")
+	if err := use(); err == nil || !strings.Contains(err.Error(), "not the original") {
+		t.Errorf("damaged file: %v", err)
+	}
+	if fileExists(filepath.Join(l.lay.MC, "mods", "a.jar")) {
+		t.Error("a damaged file was installed")
+	}
+	os.Remove(filepath.Join(dir, "pack", "mods", "a.jar"))
+	if err := use(); err == nil || !strings.Contains(err.Error(), "missing pack/mods/a.jar") {
+		t.Errorf("missing file: %v", err)
+	}
+	if runtime.GOOS != "windows" && os.Getuid() != 0 {
+		put(t, "right", dir, "pack", "mods", "a.jar")
+		for _, p := range []string{filepath.Join(dir, "pack", "mods", "a.jar"), filepath.Join(dir, kitListFile)} {
+			os.Chmod(p, 0)
+			if l.kit = nil; use() != errLocked && l.install() != errLocked {
+				t.Errorf("does not say that %s is locked", p)
+			}
+			l.asked = true
+			if l.look(); p == filepath.Join(dir, kitListFile) && !l.locked {
+				t.Error("the window does not say that the files are locked")
+			}
+			os.Chmod(p, 0o644)
+		}
+	}
+	for _, p := range []string{"../a", "/a", "pack/../../a", `pack\..\a`, "C:/a", "pack/a:b"} {
+		put(t, fmt.Sprintf(`{"format":1,"minecraft":"1","forge":"1","files":[{"path":%q}]}`, p), dir, kitListFile)
+		if _, err := readKit(dir); err == nil {
+			t.Errorf("accepted the path %q", p)
+		}
+	}
+	for _, p := range []string{filepath.Join(l.lay.Root, "nothing"), filepath.Join(l.lay.Root, "desk")} {
+		if err := l.useKit(p); err == nil {
+			t.Errorf("accepted %s", p)
+		}
+	}
+}
+
+// ---- the offline profile and starting the game ---------------------------------------------------------------------
+
+const testAccounts = `{"formatVersion":3,"accounts":[
+ {"active":false,"type":"Offline","profile":{"name":"Nobody"},"entitlement":{"ownsMinecraft":false}},
+ {"active":true,"type":"MSA","msa-client-id":"id","msa":{"exp":1,"token":"SECRET1","refresh_token":"SECRET2","extra":{"x":"SECRET3"}},"utoken":{"token":"SECRET4","extra":{"uhs":"SECRET5"}},
+  "xrp-mc":{"token":"SECRET6"},"ygg":{"exp":2,"token":"SECRET7"},"profile":{"id":"aa","name":"Player_One"},"entitlement":{"canPlayMinecraft":true,"ownsMinecraft":true}}]}`
+
+// complete fills in a finished install, as Prism leaves it after its first online start.
+func complete(t *testing.T, l *launcher) {
+	lay := l.lay
+	put(t, "MZ", lay.PrismExe)
+	put(t, oldInstanceCfg, lay.Inst, "instance.cfg")
+	put(t, fmt.Sprintf(mmcPackTemplate, "1.20.1", "47.4.26"), lay.Inst, "mmc-pack.json")
+	put(t, "world", lay.MC, "saves", "W", "level.dat")
+	put(t, testAccounts, lay.Data, "accounts.json")
+	put(t, "Language=de_DE\nJvmArgs=-XX:+UseZGC\nProxyType=None\n", lay.Data, "prismlauncher.cfg")
+	put(t, "x", lay.Data, "java", "j17", "bin", map[bool]string{true: "javaw.exe", false: "java"}[runtime.GOOS == "windows"])
+	put(t, `{"assetIndex":{"id":"5"},"libraries":[{"name":"a.b:c:1"},{"name":"d:e:2:natives@zip"},{"name":"no:other:1","rules":[{"action":"allow","os":{"name":"beos"}}]}]}`, lay.Data, "meta", "net.minecraft", "1.20.1.json")
+	put(t, `{}`, lay.Data, "meta", "net.minecraftforge", "47.4.26.json")
+	put(t, `{}`, lay.Data, "meta", "org.lwjgl3", "3.3.1.json")
+	for _, p := range []string{"libraries/a/b/c/1/c-1.jar", "libraries/d/e/2/e-2-natives.zip", "assets/indexes/5.json", "libraries/com/mojang/minecraft/1.20.1/minecraft-1.20.1-client.jar",
+		"libraries/net/minecraftforge/forge/1.20.1-47.4.26/forge-1.20.1-47.4.26-client.jar"} {
+		put(t, "x", lay.Data, filepath.FromSlash(p))
+	}
+	l.look()
+}
+
+func TestMissingGameFiles(t *testing.T) {
+	l := home(t)
+	complete(t, l)
+	if m := missingGameFiles(l.lay); len(m) > 0 || l.needs != "" || l.account != "Player_One" {
+		t.Fatalf("complete install: missing %v, needs %q, account %q", m, l.needs, l.account)
+	}
+	for _, p := range []string{"libraries/a/b/c/1/c-1.jar", "assets/indexes/5.json", "meta/net.minecraftforge/47.4.26.json"} {
+		at := filepath.Join(l.lay.Data, filepath.FromSlash(p))
+		os.Rename(at, at+"~")
+		if m := missingGameFiles(l.lay); len(m) != 1 || m[0] != p {
+			t.Errorf("without %s: %v", p, m)
+		}
+		os.Rename(at+"~", at)
+	}
+	os.Remove(filepath.Join(l.lay.Data, "accounts.json"))
+	if l.look(); l.needs != "account" {
+		t.Errorf("signed out: needs %q", l.needs)
+	}
+}
+
+func TestOfflineProfile(t *testing.T) {
+	l := home(t)
+	complete(t, l)
+	lay := l.lay
+	words := filepath.Join(offlineDir(lay), "translations")
+	for i := 0; i < 2; i++ { // the second start finds the first one's profile
+		if err := writeOfflineProfile(lay, 5000); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 { // no list of languages yet: Prism gets an empty one, or it would never stop asking for it
+			has(t, readText(filepath.Join(words, "index_v2.json")), "MMC-TRANSLATION-INDEX")
+			put(t, "", words, "index_v2.json.Xy12") // left behind by a start that was broken off
+			put(t, "the list", lay.Data, "translations", "index_v2.json")
+			put(t, "Wörter", lay.Data, "translations", "mmc_de_DE.qm")
+		}
+	}
+	if readText(filepath.Join(words, "index_v2.json")) != "the list" || readText(filepath.Join(words, "mmc_de_DE.qm")) != "Wörter" || fileExists(filepath.Join(words, "index_v2.json.Xy12")) {
+		t.Error("Prism's languages were not taken over cleanly")
+	}
+	accounts := readText(filepath.Join(offlineDir(lay), "accounts.json"))
+	has(t, accounts, "Player_One", `"ownsMinecraft": true`, `"active": true`)
+	hasNot(t, accounts, "SECRET", "Nobody")
+	has(t, readText(filepath.Join(offlineDir(lay), "prismlauncher.cfg")), "ProxyType=HTTP\n", "ProxyAddr="+deadEnd()+"\n", "ProxyPort=9\n", "AutoUpdate=false\n", "AutomaticJavaDownload=false\n", "Language=de_DE\n", "JvmArgs=-XX:+UseZGC\n", "ApplicationTheme=dark\n")
+	cfg := readText(filepath.Join(offlineInst(lay), "instance.cfg"))
+	has(t, cfg, "MaxMemAlloc=5000\n", "PreLaunchCommand=\n")
+	hasNot(t, cfg, "http", "JoinServer")
+	if readText(filepath.Join(offlineInst(lay), ".minecraft", "saves", "W", "level.dat")) != "world" || !fileExists(filepath.Join(offlineDir(lay), "libraries", "a")) {
+		t.Error("the links do not lead to the player's files")
+	}
+	// the player's own profile is only read
+	if readText(filepath.Join(lay.Data, "accounts.json")) != testAccounts || readText(filepath.Join(lay.Inst, "instance.cfg")) != oldInstanceCfg {
+		t.Error("the player's own Prism profile was changed")
+	}
+	// links that point somewhere old are replaced, real folders never
+	at := filepath.Join(offlineDir(lay), "assets")
+	other := t.TempDir()
+	os.Remove(at)
+	makeLink(other, at)
+	if err := linkTo(filepath.Join(lay.Data, "assets"), at); err != nil || !fileExists(filepath.Join(at, "indexes", "5.json")) {
+		t.Errorf("old link not replaced: %v", err)
+	}
+	os.Remove(at)
+	put(t, "keep me", at, "real.txt")
+	if err := linkTo(filepath.Join(lay.Data, "assets"), at); err == nil || readText(filepath.Join(at, "real.txt")) != "keep me" {
+		t.Error("a real folder was replaced")
+	}
+}
+
+// fakePrism is a stand-in for Prism that writes the log lines the real one writes, and then what a game writes.
+func fakePrism(t *testing.T, l *launcher, after string) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the stand-in engine is a shell script")
+	}
+	put(t, `#!/bin/bash
+echo "$@" > `+l.lay.Root+`/args
+mkdir -p "$2/logs" "$2/instances/FleshCraft/.minecraft/logs"; P="$2/logs/PrismLauncher-0.log"; G="$2/instances/FleshCraft/.minecraft/logs/latest.log"
+echo '0.1 Debug: <> Settings loaded.' > $P; sleep .2; echo '0.3 Debug: <> Instance "FleshCraft" launching' >> $P; sleep .2
+`+after+"\n", l.lay.PrismExe)
+}
+
+func runPlay(t *testing.T, l *launcher) (error, []float64) {
+	t.Helper()
+	var seen []float64
+	done := make(chan error, 1)
+	go func() { done <- l.play() }()
+	for {
+		select {
+		case err := <-done:
+			return err, seen
+		case <-time.After(20 * time.Millisecond):
+		}
+		l.mu.Lock()
+		if p := l.job.Percent; len(seen) == 0 || seen[len(seen)-1] != p {
+			seen = append(seen, p)
+		}
+		l.mu.Unlock()
+	}
+}
+
+func TestPlay(t *testing.T) {
+	l := home(t)
+	complete(t, l)
+	put(t, "[old] ModLauncher running\n[old] Requested GL version 4.6 got version 4.6\n", l.lay.MC, "logs", "latest.log") // from the last game
+	put(t, `{"transparency":0,"size":100}`, l.lay.MC, "config", "wigo.json")
+	fakePrism(t, l, `echo '[new] ModLauncher running: args' > $G; sleep .4; echo '[new] Requested GL version 4.6 got version 4.6' >> $G; sleep 1`)
+	err, seen := runPlay(t, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(seen) != "[0 3 12 28 66 100]" && fmt.Sprint(seen) != "[3 12 28 66 100]" && fmt.Sprint(seen) != "[0 3 12 28 66]" && fmt.Sprint(seen) != "[3 12 28 66]" {
+		t.Errorf("progress %v", seen)
+	}
+	if got := readText(filepath.Join(l.lay.MC, "config", "wigo.json")); got != `{"transparency":50,"size":100}` {
+		t.Errorf("WIGO's panels: %s", got)
+	}
+	if got, want := strings.TrimSpace(readText(filepath.Join(l.lay.Root, "args"))), "-d "+offlineDir(l.lay)+" --launch FleshCraft --offline Player_One"; got != want {
+		t.Errorf("Prism was started with\n%s\nwant\n%s", got, want)
+	}
+	stopAll(l.lay)
+	// a crash left its Prism open; the player has another one open, with another Minecraft in it
+	fakePrism(t, l, `[ "$2" = "`+l.lay.Data+`" ] && bash -c 'sleep 60; true' -Djava.library.path=$2/instances/Other/natives `+l.lay.PrismDir+`/jars/NewLaunch.jar; sleep 60`)
+	startPrism(l.lay, "-d", offlineDir(l.lay))
+	startPrism(l.lay, "-d", l.lay.Data)
+	time.Sleep(time.Second)
+	before := processes(l.lay)
+	fakePrism(t, l, `echo '[newer] ModLauncher running: args; got version 4.6' > $G; sleep 1`)
+	if err, _ := runPlay(t, l); err != nil || len(before) != 3 {
+		t.Errorf("with a Prism left open by a crash (%v): %v", before, err)
+	}
+	stopAll(l.lay)
+	after := processes(l.lay)
+	for _, p := range before {
+		if slices.Contains(after, p) == p.ours {
+			t.Errorf("a leftover has to go, what the player opened has to stay: had %v, now %v", before, after)
+		}
+		if h, err := os.FindProcess(p.pid); err == nil {
+			h.Kill()
+		}
+	}
+}
+
+func TestPlayStopsAndFails(t *testing.T) {
+	l := home(t)
+	complete(t, l)
+	fakePrism(t, l, `sleep 60`)
+	idle := func() {
+		for i := 0; i < 200 && l.busy(); i++ {
+			time.Sleep(20 * time.Millisecond)
+		}
+		if l.phase != "idle" || len(processes(l.lay)) > 0 {
+			t.Errorf("after Stop: phase %s, still running %v", l.phase, processes(l.lay))
+		}
+	}
+	l.startPlay()
+	l.stopPlay() // in the very first moment, and twice
+	l.stopPlay()
+	idle()
+	if fileExists(filepath.Join(l.lay.Root, "args")) {
+		t.Error("Prism was started although Stop came first")
+	}
+	l.startPlay()
+	for i := 0; i < 100; i++ {
+		l.mu.Lock()
+		ready := l.stop != nil && l.job.Percent >= 28
+		l.mu.Unlock()
+		if ready {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	l.stopPlay()
+	idle()
+	fakePrism(t, l, `echo '1.0 Critical: Launch failed: no idea' >> $P; exit 1`)
+	err, _ := runPlay(t, l)
+	if err == nil {
+		t.Fatal("a game that closes at once must be an error")
+	}
+	has(t, l.details(), "Launch failed: no idea")
+	// the game crashes, or its Java does not even start, and Prism stays open to show its log
+	for _, c := range []struct{ game, says string }{
+		{`echo '[main/INFO] ModLauncher running: args' > $G; sleep 2; true`, "stopped before its window opened"},
+		{`sleep 2; true`, "too much memory"},
+		{`true`, "too much memory"}, // gone before anyone saw it
+	} {
+		fakePrism(t, l, `echo '1.0 Critical: [launcher.task.net.download] no way out' >> $P; echo '1.1 -Djava.library.path=natives' >> $P
+G=$G bash -c "`+c.game+`" -Djava.library.path=natives "$2/instances/FleshCraft/natives"; echo '3.0 Critical: exit code 1' >> $P; sleep 60`)
+		os.Remove(gameLog(l.lay))
+		began := time.Now()
+		if err, _ := runPlay(t, l); err == nil || !strings.Contains(err.Error(), c.says) || time.Since(began) > 14*time.Second || len(processes(l.lay)) > 0 {
+			t.Errorf("a crash (%s): %v after %v, still running %v", c.game, err, time.Since(began), processes(l.lay))
+		}
+		has(t, l.details(), "Prism: 3.0 Critical: exit code 1")
+		hasNot(t, l.details(), "Prism: 1.0 Critical: [launcher.task.net")
+	}
+	os.Remove(filepath.Join(l.lay.Data, "libraries", "a", "b", "c", "1", "c-1.jar"))
+	if err, _ := runPlay(t, l); err == nil || !strings.Contains(err.Error(), "One of Minecraft's own files is missing") {
+		t.Errorf("missing library: %v", err)
+	}
+}
+
+// ---- the page and its server ---------------------------------------------------------------------------------------
+
+func TestServerLetsOnlyItsOwnWindowIn(t *testing.T) {
+	l := home(t)
+	u, err := serveUI(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(u.url, "http://127.0.0.1:") {
+		t.Fatalf("the page must stay on this computer: %s", u.url)
+	}
+	ask := func(method, path, host, key string) (int, string, http.Header) {
+		r, _ := http.NewRequest(method, "http://"+u.host+"/"+path, nil)
+		r.Host = host
+		r.Header.Set("X-FleshCraft", key)
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b), resp.Header
+	}
+	code, page, h := ask("GET", "?t="+u.key, u.host, "")
+	if code != 200 || !strings.Contains(page, "<title>FleshCraft</title>") {
+		t.Errorf("page: %d", code)
+	}
+	has(t, h.Get("Content-Security-Policy"), "default-src 'none'", "connect-src 'self'")
+	for _, c := range []struct {
+		method, path, host, key string
+		want                    int
+	}{{"GET", "state", u.host, u.key, 200}, {"GET", "state", u.host, "", 403}, {"GET", "state", "evil.example", u.key, 403}, {"POST", "do/quit", u.host, "guess", 403},
+		{"GET", "do/quit", u.host, u.key, 405}, {"POST", "do/nonsense", u.host, u.key, 500}, {"GET", "../ui.go", u.host, u.key, 404}, {"POST", "do/memory?v=99", u.host, u.key, 500}, {"POST", "do/memory?v=4096", u.host, u.key, 200},
+		{"POST", "do/motion?v=wild", u.host, u.key, 500}, {"POST", "do/motion?v=calm", u.host, u.key, 200}} {
+		if code, body, _ := ask(c.method, c.path, c.host, c.key); code != c.want {
+			t.Errorf("%s %s (host %s): %d %s, want %d", c.method, c.path, c.host, code, body, c.want)
+		}
+	}
+	if again := newLauncher(); again.memory() != 4096 || again.set.Motion != "calm" {
+		t.Error("the chosen memory or motion was not saved")
+	}
+	for _, f := range []string{"app.js", "style.css", "word.png"} {
+		if code, _, h := ask("GET", f, u.host, ""); code != 200 || h.Get("Content-Type") == "" {
+			t.Errorf("%s: %d %q", f, code, h.Get("Content-Type"))
+		}
+	}
+}
+
+// ---- no way out ----------------------------------------------------------------------------------------------------
+
+// TestNoNetworkCode reads the launcher's source for every system and fails when something could open a connection. Only
+// shader.go may, and only to Modrinth.
+func TestNoNetworkCode(t *testing.T) {
+	files, _ := filepath.Glob("*.go")
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		src, err := parser.ParseFile(token.NewFileSet(), f, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, im := range src.Imports {
+			p := strings.Trim(im.Path.Value, `"`)
+			if (p == "net" || strings.HasPrefix(p, "net/") || strings.HasPrefix(p, "crypto/tls") || strings.Contains(p, "x/net")) && !(f == "ui.go" && (p == "net" || p == "net/http")) && !(f == "shader.go" && p == "net/http") {
+				t.Errorf("%s imports %s", f, p)
+			}
+		}
+		ast.Inspect(src, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.ImportSpec: // checked above
+				return false
+			case *ast.SelectorExpr: // ui.go may serve the page, but not call out
+				if pkg, ok := n.X.(*ast.Ident); ok && f != "shader.go" && (pkg.Name == "net" || pkg.Name == "http") && regexp.MustCompile(`^(Dial|Lookup|Get|Post|Head|Client|DefaultClient|NewRequest|Transport|DefaultTransport|Resolver)`).MatchString(n.Sel.Name) {
+					t.Errorf("%s uses %s.%s", f, pkg.Name, n.Sel.Name)
+				}
+			case *ast.BasicLit:
+				v := strings.ToLower(n.Value)
+				if f == "shader.go" && v == `"https://cdn.modrinth.com/"` {
+					return true
+				}
+				for _, bad := range []string{"https://", "github", "packwiz-installer", "curl", "wget", "webrequest", "15.235.4.37"} {
+					if strings.Contains(v, bad) {
+						t.Errorf("%s contains %s", f, n.Value)
+					}
+				}
+				if strings.Contains(v, "http://") && f != "ui.go" && f != "mac_starter.go" { // the page's own address; a file format's name
+					t.Errorf("%s contains %s", f, n.Value)
+				}
+			}
+			return true
+		})
+	}
+}
+
+// TestPageUsesNothingFromOutside does the same for the page.
+func TestPageUsesNothingFromOutside(t *testing.T) {
+	outside := regexp.MustCompile(`(?i)https?://|\bwss?://|\burl\(\s*['"]?//|WebSocket|EventSource|sendBeacon|RTCPeerConnection|importScripts|15\.235\.4\.37|multiplayer|join the server`)
+	fs.WalkDir(uiFiles, ".", func(p string, d fs.DirEntry, _ error) error {
+		switch filepath.Ext(p) {
+		case ".html", ".js", ".css":
+			b, _ := uiFiles.ReadFile(p)
+			for i, line := range strings.Split(string(b), "\n") {
+				if m := outside.FindString(line); m != "" {
+					t.Errorf("%s:%d contains %q", p, i+1, m)
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// The page's dark start is a line that our own window takes out again, so it has to be there word for word.
+func TestPageStartsDark(t *testing.T) {
+	b, _ := uiFiles.ReadFile("assets/ui/index.html")
+	has(t, string(b), darkPage, `<body bgcolor="#070204">`)
 }

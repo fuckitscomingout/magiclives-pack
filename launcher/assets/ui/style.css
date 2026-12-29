@@ -1,0 +1,49 @@
+/* --c is one cell of the dither grid (about 3 px). Every size below is a whole number of cells, so type, buttons and
+   artwork always sit on the same grid. --cols and --rows are the window's size in cells, --land is the row where the
+   blood from the letters lands. All of them come from the scripts. There is no font here: every letter is drawn on the
+   grid by pixel.js. */
+:root { --c: 3px; --cols: 393; --rows: 246; --land: 143; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #070204; }
+body { cursor: default; user-select: none; -webkit-user-select: none; }
+canvas { display: block; image-rendering: pixelated; }
+#scene, #veil { position: fixed; left: 0; top: 0; }
+#veil { z-index: 9; pointer-events: none; }
+[hidden] { display: none !important; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+#app { position: fixed; left: 0; top: 0; width: calc(var(--c) * var(--cols)); height: calc(var(--c) * var(--rows)); }
+.screen { position: absolute; inset: 0; padding: calc(var(--c) * 16) calc(var(--c) * 14) calc(var(--c) * 9); display: none; flex-direction: column; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.screen.on { display: flex; }
+.screen.live button { pointer-events: auto; }
+.top, .bottom, .fed { width: calc(var(--c) * 179); position: relative; }
+.fed { position: absolute; top: calc(var(--c) * var(--land)); }
+.under-word { padding-top: calc(var(--c) * 91); }
+
+h1 + p { margin-top: calc(var(--c) * 4); }
+p + p { margin-top: calc(var(--c) * 2); }
+.big { margin: calc(var(--c) * 6) 0 calc(var(--c) * 1); }
+.pair, .chips { display: flex; gap: calc(var(--c) * 5); margin-top: calc(var(--c) * 7); }
+.chips { gap: calc(var(--c) * 4); margin: 0 0 calc(var(--c) * 14); }
+.rows { margin-top: calc(var(--c) * 7); }
+.keep { flex: none; width: calc(var(--c) * 47); }
+.foot { position: absolute; left: calc(var(--c) * 14); right: calc(var(--c) * 14); bottom: calc(var(--c) * 7); display: flex; justify-content: space-between; align-items: flex-end; }
+#launching h2 { margin-top: calc(var(--c) * 7); }
+#launching .pair { margin-top: 0; }
+.raised { margin-bottom: calc(var(--c) * 20); }
+#options .raised { margin-bottom: calc(var(--c) * 29); }
+
+/* a short window, like the one a small laptop has room for: the same things, closer together */
+.short .screen { padding-top: calc(var(--c) * 10); padding-bottom: calc(var(--c) * 7); }
+.short .under-word { padding-top: calc(var(--c) * 93); }
+.short .foot { bottom: calc(var(--c) * 4); }
+.short .pair { margin-top: calc(var(--c) * 6); }
+.short #setup .foot { display: none; }
+.short #setup .raised { margin-bottom: 0; }
+.short #options .rows { margin-top: calc(var(--c) * 4); }
+.short #options .raised { margin-bottom: calc(var(--c) * 23); }
+
+button { flex: none; appearance: none; background: none; border: 0; display: block; position: relative; outline: none; }
+button:not(:disabled) { cursor: pointer; }
+
+@media (forced-colors: active) { button { border: 1px solid; } }
