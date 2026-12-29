@@ -6,11 +6,11 @@ hash = "ab97620f01be3104ed7560e69336ef31267cb2475f3fad5ec1cc2706b5acbc57"
 
 [[files]]
 file = "README-hosting.txt"
-hash = "423d72a4a95cba88bdec847cc6791ffe0492b0c51075423bfd7f3c284fe82501"
+hash = "475f256d23f295a40c5b22c390f19a4c27749e174cf8d6d1d22abfa39e31cdf4"
 
 [[files]]
 file = "README.md"
-hash = "7f6da473bbb6196fbfae5932a03c87060050df14ca555d6b292c153508654ba0"
+hash = "06dd4fa41b85f4c11e9d0c5c8648883eb3984c7bd5aa605f4d638bad1b39294b"
 
 [[files]]
 file = "config/curios-common.toml"
@@ -29,7 +29,7 @@ preserve = true
 
 [[files]]
 file = "config/oculus.properties"
-hash = "67c6322303869c9c38684e79a07a35c08e83903defb851fbd86a8615a7c51834"
+hash = "781eba3baf951f44804592ead5acbb8cd53da704c7af124879deb8afbd54ce02"
 preserve = true
 
 [[files]]
@@ -91,20 +91,29 @@ file = "mods/xaeros-minimap.pw.toml"
 hash = "5897f458285d512c3c6d2ca4d82747fc6e2828a562b209312ccbb74d5cc15125"
 metafile = true
 
+# FleshCraft no longer comes with shader packs. These four entries install nothing: they only stop packwiz from deleting
+# the shader packs and shader settings that players already have. packwiz leaves an entry alone when its target exists and
+# is marked "preserve", and the target here is packwiz's own starter, which is always there. Keep them for good.
 [[files]]
 file = "shaderpacks/Hysteria-Shaders-Universal-v1.2.1.zip.txt"
 hash = "593cbd5dc71505bfd33bf30c946a285567f60c92a634e1b6440584652152d823"
+alias = "packwiz-installer-bootstrap.jar"
+preserve = true
 
 [[files]]
 file = "shaderpacks/Spooklementary_v2.0.4.zip.txt"
 hash = "d243b61a7fa3cd830dc290cd5071f3ceaf3865f9ffce93b88ab8ed3ae71c3f7d"
+alias = "packwiz-installer-bootstrap.jar"
+preserve = true
 
 [[files]]
 file = "shaderpacks/hysteria-shaders.pw.toml"
 hash = "24b0264ba35498b6d8d5685132a6ee111d59ed354455145361730a467614004c"
-metafile = true
+alias = "packwiz-installer-bootstrap.jar"
+preserve = true
 
 [[files]]
 file = "shaderpacks/spooklementary.pw.toml"
 hash = "98d266a803313736dee1d42d73779e8f50841a3d17f69b06dc2096f4c1b44ebe"
-metafile = true
+alias = "packwiz-installer-bootstrap.jar"
+preserve = true

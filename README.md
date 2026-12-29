@@ -8,15 +8,22 @@ A Minecraft 1.20.1 Forge horror pack. Everything here is alive, and most of it i
   - **On a Mac? Read the [easy Mac guide](MAC-GUIDE.md) first.** (Your Mac blocks the setup the first time you open it. The guide shows you how to allow it in a minute.)
 
 
+## Shaders (optional)
+FleshCraft comes without a shader pack, and shaders are off by default. The game is complete without one. If your
+computer can handle it, we recommend [Spooklementary](https://modrinth.com/shader/spooklementary) by SpacEagle17:
+1. Download it from its [official page](https://modrinth.com/shader/spooklementary). Choose a version for Minecraft 1.20.1 and leave the file zipped.
+2. In the game, open Options > Video Settings > Shader Packs and press **Open Shader Pack Folder**.
+3. Put the zip into that folder, click its name in the list and press **Apply**. The K key turns shaders on and off.
+
+If an earlier version of FleshCraft gave you a shader pack, it stays where it is, with your settings.
+
 ## Credits
-- **Shaders: [Spooklementary](https://modrinth.com/shader/spooklementary) by SpacEagle17**, an edit of
-  [Complementary Shaders](https://www.complementary.dev/) by EminGT. It is on by default for new players
-  (press K or Options > Video Settings > Shader Packs to turn it off). Downloaded from Modrinth, unmodified, under the
-  Complementary License Agreement 1.6. Shader problems in this pack are the pack author's responsibility, please don't
-  report them to SpacEagle17 or EminGT.
+- Recommended shader, not included: **[Spooklementary](https://modrinth.com/shader/spooklementary) by SpacEagle17**, an
+  edit of **[Complementary Shaders](https://www.complementary.dev/) by EminGT**. Please don't report shader problems in
+  this pack to SpacEagle17 or EminGT.
 - Shader loader: [Oculus](https://www.curseforge.com/minecraft/mc-mods/oculus) with [Embeddium](https://www.curseforge.com/minecraft/mc-mods/embeddium).
 - Also in the pack: The Man From The Fog, GeckoLib, Curios, Xaero's Minimap,
-  FerriteCore, Hysteria Shaders (alternative shader pack).
+  FerriteCore.
 - [What is going on (WIGO)](https://github.com/eyecrasher0/what-is-going-on) by EyeCrasher: nearby players see
   your open menus as floating panels within 8 blocks (chat drafts are not shared unless you turn it on;
   press F8 for settings, including turning sharing off). GPL-3.0-only;
