@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Make FleshCraft-Files: the folder from which the launcher installs FleshCraft without the internet.
+"""Make FleshCraft-Files: the folder from which the launcher installs FleshCraft.
+
+The shader is not in it: its license forbids handing the file out. The list only says where Modrinth has it.
 
   make-kit.py --game GAME --archives ARCHIVES --out OUT/FleshCraft-Files [--minecraft PRISM_DATA] [--zip]
 
@@ -36,7 +38,7 @@ def main():
     if o.out.exists():
         sys.exit(f"{o.out} already exists")
     pack = tomllib.loads((o.pack / "pack.toml").read_text("utf-8"))
-    kit = {"format": 1, "version": pack["version"], "minecraft": pack["versions"]["minecraft"], "forge": pack["versions"]["forge"], "keep": [], "engine": {}, "java": {}, "files": []}
+    kit = {"format": 1, "version": pack["version"], "minecraft": pack["versions"]["minecraft"], "forge": pack["versions"]["forge"], "keep": [], "engine": {}, "java": {}, "downloads": [], "files": []}
     problems = []
 
     def add(source, name):
@@ -55,6 +57,12 @@ def main():
         if f.get("metafile"):
             meta = tomllib.loads(source.read_text("utf-8"))
             name = f"{Path(name).parent.as_posix()}/{meta['filename']}"
+            if name.startswith("shaderpacks/"):
+                get = meta["download"]
+                if get["hash-format"] != "sha512" or not get["url"].startswith("https://cdn.modrinth.com/"):
+                    problems.append(f"not a Modrinth download: {f['file']}")
+                kit["downloads"].append({"path": name, "name": meta["name"], "url": get["url"], "sha512": get["hash"]})
+                continue
             source, want, kind = o.game / name, meta["download"]["hash"], meta["download"]["hash-format"]
         if not source.is_file():
             problems.append(f"missing: {source}")

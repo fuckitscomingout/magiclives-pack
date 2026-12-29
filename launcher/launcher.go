@@ -18,6 +18,7 @@ type settings struct {
 	RightAway bool   `json:"rightAway"` // start the game as soon as the launcher opens
 	Motion    string `json:"motion"`    // "full" or "calm"; empty follows the computer's own setting
 	KitPath   string `json:"kitPath"`   // where the FleshCraft files were last found
+	WigoClear bool   `json:"wigoClear"` // clearPanels has been here
 }
 
 // job is what the launcher is doing at the moment, for the page to show.

@@ -695,7 +695,8 @@ func TestServerLetsOnlyItsOwnWindowIn(t *testing.T) {
 
 // ---- no way out ----------------------------------------------------------------------------------------------------
 
-// TestNoNetworkCode reads the launcher's source for every system and fails when something could open a connection.
+// TestNoNetworkCode reads the launcher's source for every system and fails when something could open a connection. Only
+// shader.go may, and only to Modrinth.
 func TestNoNetworkCode(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	for _, f := range files {
@@ -708,7 +709,7 @@ func TestNoNetworkCode(t *testing.T) {
 		}
 		for _, im := range src.Imports {
 			p := strings.Trim(im.Path.Value, `"`)
-			if (p == "net" || strings.HasPrefix(p, "net/") || strings.HasPrefix(p, "crypto/tls") || strings.Contains(p, "x/net")) && !(f == "ui.go" && (p == "net" || p == "net/http")) {
+			if (p == "net" || strings.HasPrefix(p, "net/") || strings.HasPrefix(p, "crypto/tls") || strings.Contains(p, "x/net")) && !(f == "ui.go" && (p == "net" || p == "net/http")) && !(f == "shader.go" && p == "net/http") {
 				t.Errorf("%s imports %s", f, p)
 			}
 		}
@@ -717,11 +718,14 @@ func TestNoNetworkCode(t *testing.T) {
 			case *ast.ImportSpec: // checked above
 				return false
 			case *ast.SelectorExpr: // ui.go may serve the page, but not call out
-				if pkg, ok := n.X.(*ast.Ident); ok && (pkg.Name == "net" || pkg.Name == "http") && regexp.MustCompile(`^(Dial|Lookup|Get|Post|Head|Client|DefaultClient|NewRequest|Transport|DefaultTransport|Resolver)`).MatchString(n.Sel.Name) {
+				if pkg, ok := n.X.(*ast.Ident); ok && f != "shader.go" && (pkg.Name == "net" || pkg.Name == "http") && regexp.MustCompile(`^(Dial|Lookup|Get|Post|Head|Client|DefaultClient|NewRequest|Transport|DefaultTransport|Resolver)`).MatchString(n.Sel.Name) {
 					t.Errorf("%s uses %s.%s", f, pkg.Name, n.Sel.Name)
 				}
 			case *ast.BasicLit:
 				v := strings.ToLower(n.Value)
+				if f == "shader.go" && v == `"https://cdn.modrinth.com/"` {
+					return true
+				}
 				for _, bad := range []string{"https://", "github", "packwiz-installer", "curl", "wget", "webrequest", "15.235.4.37"} {
 					if strings.Contains(v, bad) {
 						t.Errorf("%s contains %s", f, n.Value)

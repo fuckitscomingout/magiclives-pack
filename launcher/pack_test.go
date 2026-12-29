@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,19 +9,27 @@ import (
 	"testing"
 )
 
-// TestPackHasNoShaders: the pack brings no shader pack, but its index still names the four shader files that it used to
-// bring, or packwiz (in the launchers up to 1.1.3) would delete them from the computers of players who have them.
-func TestPackHasNoShaders(t *testing.T) {
-	if fileExists(filepath.Join("..", "shaderpacks")) {
-		t.Error("the pack has a shaderpacks folder again")
+// TestPackShader: the pack says where Modrinth has the shader but never contains it, as its license asks. Its index still
+// names the four shader files that the pack used to bring, or packwiz (in the launchers up to 1.1.3) would delete them from
+// the computers of players who have them.
+func TestPackShader(t *testing.T) {
+	in, _ := os.ReadDir(filepath.Join("..", "shaderpacks"))
+	if len(in) != 1 || in[0].Name() != "complementary-reimagined.pw.toml" {
+		t.Errorf("shaderpacks may only hold the shader's Modrinth entry: %v", in)
 	}
-	if got := readText(filepath.Join("..", "config", "oculus.properties")); got != "shaderPack=\nenableShaders=false\n" {
-		t.Errorf("shaders must be off in a new install: %q", got)
+	meta := readText(filepath.Join("..", "shaderpacks", "complementary-reimagined.pw.toml"))
+	file := regexp.MustCompile(`filename = "(.+)"`).FindStringSubmatch(meta)[1]
+	has(t, meta, `url = "`+modrinth, `mod-id = "HVnmMxH1"`, `hash-format = "sha512"`)
+	if got := readText(filepath.Join("..", "config", "oculus.properties")); got != "shaderPack="+file+"\nenableShaders=true\n" {
+		t.Errorf("the shader must be on in a new install: %q", got)
 	}
+	readme := readText(filepath.Join("..", "README.md"))
+	has(t, readme, "https://www.complementary.dev/", "EminGT", "FleshCraft's responsibility")
+	hasNot(t, readme, "Spooklementary", "Hysteria")
 	index := readText(filepath.Join("..", "index.toml"))
 	kept := 0
 	for _, e := range strings.Split(index, "[[files]]")[1:] {
-		if !strings.Contains(e, `file = "shaderpacks/`) {
+		if !strings.Contains(e, `file = "shaderpacks/`) || strings.Contains(e, `file = "shaderpacks/complementary-reimagined.pw.toml"`) {
 			continue
 		}
 		kept++
@@ -75,5 +84,42 @@ func TestUpdateKeepsShaderPacks(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestPanelsGetClearOnce: an install with WIGO's old default gets the new one a single time; a player's own value stays.
+func TestPanelsGetClearOnce(t *testing.T) {
+	has(t, readText(filepath.Join("..", "config", "wigo.json")), `"transparency":50,`)
+	const rest = `{"enabled":true,"transparency":%,"size":80}`
+	with := func(v string) string { return strings.Replace(rest, "%", v, 1) }
+	for old, want := range map[string]string{"": "50", "0": "50", " 0 ": " 50 ", "35": "35", "100": "100", "0.5": "0.5"} {
+		l := home(t)
+		dir := filepath.Join(l.lay.Root, "kit")
+		makeTestKit(t, dir, "1", map[string]string{"pack/mods/a.jar": "a", "pack/config/wigo.json": with("50")})
+		list := filepath.Join(dir, kitListFile)
+		var k map[string]any
+		json.Unmarshal([]byte(readText(list)), &k)
+		k["keep"] = []string{"config/wigo.json"}
+		b, _ := json.Marshal(k)
+		os.WriteFile(list, b, 0o644)
+		l.kit, _ = readKit(dir)
+		if old != "" {
+			put(t, with(old), l.lay.MC, "config", "wigo.json")
+		}
+		check := func(want string) {
+			t.Helper()
+			if err := l.install(); err != nil {
+				t.Fatal(err)
+			}
+			if got := readText(filepath.Join(l.lay.MC, "config", "wigo.json")); got != with(want) {
+				t.Errorf("from %q: got %s, want %s", old, got, want)
+			}
+		}
+		check(want)
+		put(t, with("0"), l.lay.MC, "config", "wigo.json") // the player wants solid panels
+		k2 := l.kit
+		l = newLauncher() // also after the launcher was closed
+		l.kit = k2
+		check("0")
 	}
 }

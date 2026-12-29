@@ -129,7 +129,7 @@ func TestLinesThatAreGone(t *testing.T) {
 			t.Errorf("%s still has %q", f, m)
 		}
 	}
-	has(t, source(t)["assets/ui/index.html"], `<p data-px="small" data-ink="dim">Plays offline. This launcher makes no connections.</p><p data-px="small" data-ink="dim" class="version"></p>`)
+	has(t, source(t)["assets/ui/index.html"], `<p data-px="small" data-ink="dim">Plays offline. PLAY makes no connections.</p><p data-px="small" data-ink="dim" class="version"></p>`)
 	has(t, source(t)["assets/ui/app.js"], "set(`Version ${s.version}`)")
 }
 

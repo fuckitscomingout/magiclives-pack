@@ -1,8 +1,8 @@
 // The FleshCraft launcher.
 //
 // It installs FleshCraft from files that are already on this computer, lets the player choose the game's memory, and
-// starts the game. It never opens a network connection: there is no update check, no download and no server address in
-// this program. Its window is a page this program serves to itself on 127.0.0.1 (see ui.go).
+// starts the game. It opens one connection in its life, while it installs: the shader comes from Modrinth (see shader.go).
+// Without the internet it installs everything else. There is no update check and no server address in this program. Its window is a page this program serves to itself on 127.0.0.1 (see ui.go).
 //
 // The game itself is started by Prism Launcher, in a separate offline profile (see profile.go).
 package main
@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	launcherVersion = "1.2.2"
+	launcherVersion = "1.3.0"
 	instanceFolder  = "MagicLives" // folder name inside Prism's instances (kept from the first installs)
 	instanceName    = "FleshCraft" // name shown in Prism, and the folder name in the offline profile
 )

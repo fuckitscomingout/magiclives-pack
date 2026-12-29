@@ -10,14 +10,16 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
 
-// A kit is everything a new computer needs to install FleshCraft without the internet: a folder called FleshCraft-Files
+// A kit is what a new computer needs to install FleshCraft: a folder called FleshCraft-Files
 // (or that folder as a zip) that sits next to the launcher or is chosen by the player. tools/make-kit.py builds it.
 //
 //	fleshcraft-files.json   what is inside, with the size and SHA-256 of every file
+//	                        and where Modrinth has the shader, which may not be in the kit itself
 //	pack/                   mods and configs, exactly as they go into the game folder
 //	engine/                 Prism Launcher, one archive for each system
 //	java/                   Java 17, one archive for each system
@@ -47,6 +49,7 @@ type kitList struct {
 	Engine    map[string]kitPart `json:"engine"`
 	Java      map[string]kitPart `json:"java"`
 	Files     []kitFile          `json:"files"`
+	Downloads []download         `json:"downloads"` // fetched from Modrinth, see shader.go
 }
 
 type kit struct {
@@ -102,6 +105,11 @@ func readKit(p string) (*kit, error) {
 	for _, f := range k.Files {
 		if !safePath(f.Path) {
 			return nil, fmt.Errorf("the kit names a file outside its folder: %q", f.Path)
+		}
+	}
+	for _, d := range k.Downloads {
+		if !safePath(d.Path) {
+			return nil, fmt.Errorf("the kit names a file outside its folder: %q", d.Path)
 		}
 	}
 	return k, nil
@@ -316,6 +324,10 @@ func (l *launcher) install() error {
 		}
 	}
 	l.tidy(mine)
+	if err := l.clearPanels(); err != nil {
+		l.say("The setting for WIGO's panels could not be changed: " + err.Error())
+	}
+	l.fetchAll(k.Downloads)
 
 	l.progress(98, "Finishing", "Settings and Desktop icon")
 	if err := writeInstance(lay, k.Minecraft, k.Forge, l.memory()); err != nil {
@@ -333,6 +345,29 @@ func (l *launcher) install() error {
 	l.change(func(s *settings) { s.KitPath = k.Path })
 	l.progress(100, "It is ready", "")
 	l.say("FleshCraft " + k.Version + " is installed in " + lay.Root)
+	return nil
+}
+
+var oldTransparency = regexp.MustCompile(`("transparency"\s*:\s*)0(\s*[,}])`)
+
+// clearPanels makes WIGO's panels half transparent in an install that still has the old default, 0. The file is the
+// player's, so this happens once: whoever sets 0 again afterwards keeps it, and every other value stays.
+func (l *launcher) clearPanels() error {
+	if l.set.WigoClear {
+		return nil
+	}
+	p := filepath.Join(l.lay.MC, "config", "wigo.json")
+	if old := readText(p); oldTransparency.MatchString(old) {
+		if err := writeFrom(p+".new", strings.NewReader(oldTransparency.ReplaceAllString(old, "${1}50${2}")), 0o644); err != nil {
+			os.Remove(p + ".new")
+			return err
+		}
+		if err := os.Rename(p+".new", p); err != nil {
+			return err
+		}
+		l.say("   made WIGO's panels half transparent")
+	}
+	l.change(func(s *settings) { s.WigoClear = true })
 	return nil
 }
 

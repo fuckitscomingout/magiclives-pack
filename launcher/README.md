@@ -3,7 +3,9 @@
 One program for Windows, macOS and Linux. It installs FleshCraft from files that are already on the computer, sets how
 much memory the game gets, and starts the game.
 
-**It never uses the network.** There is no update check, no download, no server status and no server address in it.
+**It uses the internet for one thing.** While it installs, it downloads the shader, Complementary Reimagined, from Modrinth
+(`shader.go`). Without the internet it installs everything else and the game starts without a shader. Opening the
+launcher and pressing PLAY make no connections: there is no update check, no server status and no server address in it.
 Minecraft itself is started by Prism Launcher, in a separate offline profile that cannot reach the internet either.
 
 ## What a player sees
@@ -28,8 +30,16 @@ Minecraft itself is started by Prism Launcher, in a separate offline profile tha
 Two mods in the kit may not be passed on without their authors' permission: Xaero's Minimap and The Man From The Fog. A
 kit for your own computers is fine. Get the permissions, or leave the files out, before you publish one.
 
-The kit has no shader packs, and shaders are off in a new install. Oculus and Embeddium are in it, so players can add a
-shader pack themselves. An update never touches the `shaderpacks` folder or the player's shader settings.
+**The shader is not in the kit, and must never be.** Its license (Complementary License Agreement 1.8, section 1.2) lets
+modpacks use it only through Modrinth or CurseForge, unmodified. The kit's list holds its Modrinth address and SHA-512,
+taken from `shaderpacks/complementary-reimagined.pw.toml`. The pack has no settings file for it either. A new install has
+it turned on in `config/oculus.properties`. If the file is missing, Oculus runs without a shader and leaves that setting
+alone, so the shader is on as soon as the file is there: after a repair with the internet, or from the game.
+
+An update adds the file but never changes the player's shader settings, and never removes anything from `shaderpacks`.
+
+Settings files that a player may have changed are kept (`preserve = true` in `index.toml`). One old default is changed
+once in an existing install: `transparency` in `config/wigo.json` goes from 0 to 50 (`clearPanels` in `kit.go`).
 
 ## Where it installs
 
@@ -51,7 +61,7 @@ that one is `temp` in the same place (`startPrism` in `sys_windows.go`). An inst
 ## Build and test
 
     ./build.sh        # needs Go, Python 3, go-winres and rcodesign; writes dist/
-    go test ./...     # includes the checks that keep network code out
+    go test ./...     # includes the checks that keep network code out of everything but shader.go
 
 The files are called `FleshCraft-Launcher*`, so they cannot be mistaken for the published `FleshCraft-Setup*` downloads.
 
@@ -71,6 +81,7 @@ For scripts and tests:
 | --- | --- |
 | `launcher.go` | what the launcher is doing now, settings, error messages, log |
 | `kit.go` | `FleshCraft-Files`: find it, check every file by SHA-256, install, repair, update |
+| `shader.go` | download the shader from Modrinth during an install; the only file that may use the internet |
 | `engine.go` | unpack Prism and Java, write the game's settings |
 | `profile.go` | the offline profile (below) |
 | `launch.go` | start the game and follow the two logs for the loading bar |
@@ -109,7 +120,7 @@ CRAFT moves over them too (`glow`).
 
 ## Rules
 
-- No network code. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
+- No network code outside `shader.go`, and no address but Modrinth's in it. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
 - No smooth text. The browser and the system would each draw letters in their own smooth way, so neither gets to write
   anything: no fonts, no tooltips, no message boxes. `text_test.go` fails when one appears, or when a sentence is too long
   for its place. Only the title bar and the window for choosing a file belong to the system.
