@@ -39,7 +39,8 @@ alone, so the shader is on as soon as the file is there: after a repair with the
 An update adds the file but never changes the player's shader settings, and never removes anything from `shaderpacks`.
 
 Settings files that a player may have changed are kept (`preserve = true` in `index.toml`). One old default is changed
-once in an existing install: `transparency` in `config/wigo.json` goes from 0 to 50 (`clearPanels` in `kit.go`).
+once in an existing install: `transparency` in `config/wigo.json` goes from 0 to 50 (`clearPanels` in `kit.go`),
+at the first install or PLAY.
 
 ## Where it installs
 

@@ -324,9 +324,7 @@ func (l *launcher) install() error {
 		}
 	}
 	l.tidy(mine)
-	if err := l.clearPanels(); err != nil {
-		l.say("The setting for WIGO's panels could not be changed: " + err.Error())
-	}
+	l.clearPanels()
 	l.fetchAll(k.Downloads)
 
 	l.progress(98, "Finishing", "Settings and Desktop icon")
@@ -351,24 +349,26 @@ func (l *launcher) install() error {
 var oldTransparency = regexp.MustCompile(`("transparency"\s*:\s*)0(\s*[,}])`)
 
 // clearPanels makes WIGO's panels half transparent in an install that still has the old default, 0. The file is the
-// player's, so this happens once: whoever sets 0 again afterwards keeps it, and every other value stays.
-func (l *launcher) clearPanels() error {
+// player's, so this happens once: whoever sets 0 again afterwards keeps it, and every other value stays. PLAY calls it
+// too, for players who get a new launcher but no new kit.
+func (l *launcher) clearPanels() {
 	if l.set.WigoClear {
-		return nil
+		return
 	}
 	p := filepath.Join(l.lay.MC, "config", "wigo.json")
 	if old := readText(p); oldTransparency.MatchString(old) {
-		if err := writeFrom(p+".new", strings.NewReader(oldTransparency.ReplaceAllString(old, "${1}50${2}")), 0o644); err != nil {
-			os.Remove(p + ".new")
-			return err
+		err := writeFrom(p+".new", strings.NewReader(oldTransparency.ReplaceAllString(old, "${1}50${2}")), 0o644)
+		if err == nil {
+			err = os.Rename(p+".new", p)
 		}
-		if err := os.Rename(p+".new", p); err != nil {
-			return err
+		if err != nil {
+			os.Remove(p + ".new")
+			l.say("The setting for WIGO's panels could not be changed: " + err.Error())
+			return
 		}
 		l.say("   made WIGO's panels half transparent")
 	}
 	l.change(func(s *settings) { s.WigoClear = true })
-	return nil
 }
 
 // tidy moves files that an earlier version installed and this one no longer has (an old mod, for example) out of the

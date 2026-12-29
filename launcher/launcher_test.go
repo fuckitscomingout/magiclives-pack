@@ -552,6 +552,7 @@ func TestPlay(t *testing.T) {
 	l := home(t)
 	complete(t, l)
 	put(t, "[old] ModLauncher running\n[old] Requested GL version 4.6 got version 4.6\n", l.lay.MC, "logs", "latest.log") // from the last game
+	put(t, `{"transparency":0,"size":100}`, l.lay.MC, "config", "wigo.json")
 	fakePrism(t, l, `echo '[new] ModLauncher running: args' > $G; sleep .4; echo '[new] Requested GL version 4.6 got version 4.6' >> $G; sleep 1`)
 	err, seen := runPlay(t, l)
 	if err != nil {
@@ -559,6 +560,9 @@ func TestPlay(t *testing.T) {
 	}
 	if fmt.Sprint(seen) != "[0 3 12 28 66 100]" && fmt.Sprint(seen) != "[3 12 28 66 100]" && fmt.Sprint(seen) != "[0 3 12 28 66]" && fmt.Sprint(seen) != "[3 12 28 66]" {
 		t.Errorf("progress %v", seen)
+	}
+	if got := readText(filepath.Join(l.lay.MC, "config", "wigo.json")); got != `{"transparency":50,"size":100}` {
+		t.Errorf("WIGO's panels: %s", got)
 	}
 	if got, want := strings.TrimSpace(readText(filepath.Join(l.lay.Root, "args"))), "-d "+offlineDir(l.lay)+" --launch FleshCraft --offline Player_One"; got != want {
 		t.Errorf("Prism was started with\n%s\nwant\n%s", got, want)
