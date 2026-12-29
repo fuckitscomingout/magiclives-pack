@@ -6,11 +6,11 @@ hash = "ab97620f01be3104ed7560e69336ef31267cb2475f3fad5ec1cc2706b5acbc57"
 
 [[files]]
 file = "README-hosting.txt"
-hash = "475f256d23f295a40c5b22c390f19a4c27749e174cf8d6d1d22abfa39e31cdf4"
+hash = "5506acfe7ba6f31cf319f0fbd917b6170ae41784be3fab64d5aed1895d7f09b0"
 
 [[files]]
 file = "README.md"
-hash = "754532cd7af1fd195c3688ae4b753d42054240c63f14138cd92c030776aff072"
+hash = "559a1e2ca3b03609f5bc5ac99836be16aa2e5f0b9b6c928af2778fcecd3ec172"
 
 [[files]]
 file = "config/curios-common.toml"
@@ -29,12 +29,12 @@ preserve = true
 
 [[files]]
 file = "config/oculus.properties"
-hash = "781eba3baf951f44804592ead5acbb8cd53da704c7af124879deb8afbd54ce02"
+hash = "7588e4725aca888818cf7b9f6e1216f130fa047a92c47fc0042855ac5e319ce5"
 preserve = true
 
 [[files]]
 file = "config/wigo.json"
-hash = "30b43979089ee826340b560b980fa34a066ea5ed69d380f0e5a9d4c7e536e103"
+hash = "4237e2267144f04b3d6c5513b64b9c0a6fd32d92328ab86b3d5f75a161e9ad7f"
 preserve = true
 
 [[files]]
@@ -91,9 +91,15 @@ file = "mods/xaeros-minimap.pw.toml"
 hash = "5897f458285d512c3c6d2ca4d82747fc6e2828a562b209312ccbb74d5cc15125"
 metafile = true
 
-# FleshCraft no longer comes with shader packs. These four entries install nothing: they only stop packwiz from deleting
-# the shader packs and shader settings that players already have. packwiz leaves an entry alone when its target exists and
-# is marked "preserve", and the target here is packwiz's own starter, which is always there. Keep them for good.
+[[files]]
+file = "shaderpacks/complementary-reimagined.pw.toml"
+hash = "95d528cc2486f6e6bbb5e5a2ea6f48dad50d0ef9565ef40271b6922fe15e2f7c"
+metafile = true
+
+# Earlier versions came with Spooklementary and Hysteria. These four entries install nothing: they only stop packwiz from
+# deleting those files and their settings from the computers of players who have them. packwiz leaves an entry alone when
+# its target exists and is marked "preserve", and the target here is packwiz's own starter, which is always there.
+# Keep them for good.
 [[files]]
 file = "shaderpacks/Hysteria-Shaders-Universal-v1.2.1.zip.txt"
 hash = "593cbd5dc71505bfd33bf30c946a285567f60c92a634e1b6440584652152d823"

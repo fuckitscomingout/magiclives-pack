@@ -8,21 +8,23 @@ A Minecraft 1.20.1 Forge horror pack. Everything here is alive, and most of it i
   - **On a Mac? Read the [easy Mac guide](MAC-GUIDE.md) first.** (Your Mac blocks the setup the first time you open it. The guide shows you how to allow it in a minute.)
 
 
-## Shaders (optional)
-FleshCraft comes without a shader pack, and shaders are off by default. The game is complete without one. If your
-computer can handle it, we recommend [Spooklementary](https://modrinth.com/shader/spooklementary) by SpacEagle17:
-1. Download it from its [official page](https://modrinth.com/shader/spooklementary). Choose a version for Minecraft 1.20.1 and leave the file zipped.
+## Shader
+FleshCraft's shader is [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined) by EminGT. The
+installer downloads the original file from Modrinth, and it is on by default for new players. The M key turns it off and
+on. The game runs faster without it.
+
+If the shader could not be downloaded, FleshCraft works without it. To add it yourself:
+1. Download it from its [official page](https://modrinth.com/shader/complementary-reimagined) and leave the file zipped.
 2. In the game, open Options > Video Settings > Shader Packs and press **Open Shader Pack Folder**.
 3. Put the zip into that folder. Back in the game, press **Cancel** and open Shader Packs again, so that the list shows it.
-4. Click **Shaders: Disabled** so that it says Enabled, click the name of the zip and press **Apply**. After that, the M
-   key turns shaders on and off.
+4. Click the name of the zip, make sure that the line above says **Shaders: Enabled**, and press **Apply**.
 
-If an earlier version of FleshCraft gave you a shader pack, it stays where it is, with your settings.
+Already have a shader? It stays, with your settings. You can switch in the same list.
 
 ## Credits
-- Recommended shader, not included: **[Spooklementary](https://modrinth.com/shader/spooklementary) by SpacEagle17**, an
-  edit of **[Complementary Shaders](https://www.complementary.dev/) by EminGT**. Please don't report shader problems in
-  this pack to SpacEagle17 or EminGT.
+- Shader: **[Complementary Shaders](https://www.complementary.dev/) by EminGT** (Complementary Reimagined), unmodified,
+  under the [Complementary License Agreement 1.8](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/main/License.txt).
+  Any shader problem in FleshCraft is FleshCraft's responsibility. Please report it to us, not to EminGT.
 - Shader loader: [Oculus](https://www.curseforge.com/minecraft/mc-mods/oculus) with [Embeddium](https://www.curseforge.com/minecraft/mc-mods/embeddium).
 - Also in the pack: The Man From The Fog, GeckoLib, Curios, Xaero's Minimap,
   FerriteCore.
