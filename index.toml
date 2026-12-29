@@ -10,7 +10,7 @@ hash = "475f256d23f295a40c5b22c390f19a4c27749e174cf8d6d1d22abfa39e31cdf4"
 
 [[files]]
 file = "README.md"
-hash = "06dd4fa41b85f4c11e9d0c5c8648883eb3984c7bd5aa605f4d638bad1b39294b"
+hash = "754532cd7af1fd195c3688ae4b753d42054240c63f14138cd92c030776aff072"
 
 [[files]]
 file = "config/curios-common.toml"

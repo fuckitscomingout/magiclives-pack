@@ -13,7 +13,9 @@ FleshCraft comes without a shader pack, and shaders are off by default. The game
 computer can handle it, we recommend [Spooklementary](https://modrinth.com/shader/spooklementary) by SpacEagle17:
 1. Download it from its [official page](https://modrinth.com/shader/spooklementary). Choose a version for Minecraft 1.20.1 and leave the file zipped.
 2. In the game, open Options > Video Settings > Shader Packs and press **Open Shader Pack Folder**.
-3. Put the zip into that folder, click its name in the list and press **Apply**. The K key turns shaders on and off.
+3. Put the zip into that folder. Back in the game, press **Cancel** and open Shader Packs again, so that the list shows it.
+4. Click **Shaders: Disabled** so that it says Enabled, click the name of the zip and press **Apply**. After that, the M
+   key turns shaders on and off.
 
 If an earlier version of FleshCraft gave you a shader pack, it stays where it is, with your settings.
 
