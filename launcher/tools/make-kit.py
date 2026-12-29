@@ -49,6 +49,8 @@ def main():
         name = f["file"]
         if "/" not in name:
             continue  # the pack's own read-me files
+        if f.get("alias") == "packwiz-installer-bootstrap.jar":
+            continue  # installs nothing, see the note in index.toml
         source, want, kind = o.pack / name, f["hash"], "sha256"
         if f.get("metafile"):
             meta = tomllib.loads(source.read_text("utf-8"))

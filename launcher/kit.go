@@ -18,7 +18,7 @@ import (
 // (or that folder as a zip) that sits next to the launcher or is chosen by the player. tools/make-kit.py builds it.
 //
 //	fleshcraft-files.json   what is inside, with the size and SHA-256 of every file
-//	pack/                   mods, configs and shaders, exactly as they go into the game folder
+//	pack/                   mods and configs, exactly as they go into the game folder
 //	engine/                 Prism Launcher, one archive for each system
 //	java/                   Java 17, one archive for each system
 //	minecraft/              only in a personal kit made from your own install: Minecraft's own files
@@ -337,14 +337,15 @@ func (l *launcher) install() error {
 }
 
 // tidy moves files that an earlier version installed and this one no longer has (an old mod, for example) out of the
-// game folder. They are kept in <Root>/replaced, not deleted.
+// game folder. They are kept in <Root>/replaced, not deleted. Shader packs stay: earlier versions brought some along, and
+// a player who uses one must not lose it.
 func (l *launcher) tidy(now []string) {
 	have := map[string]bool{}
 	for _, p := range now {
 		have[p] = true
 	}
 	for _, p := range l.earlierFiles() {
-		if have[p] || !safePath(p) || !strings.Contains(p, "/") {
+		if have[p] || !safePath(p) || !strings.Contains(p, "/") || strings.HasPrefix(p, "shaderpacks/") {
 			continue
 		}
 		from, to := filepath.Join(l.lay.MC, filepath.FromSlash(p)), filepath.Join(l.lay.Root, "replaced", filepath.FromSlash(p))

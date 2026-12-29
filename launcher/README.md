@@ -18,16 +18,18 @@ Minecraft itself is started by Prism Launcher, in a separate offline profile tha
 
 ## What a new computer needs
 
-1. **`FleshCraft-Files`** next to the launcher: the mods, configs and shaders, Prism Launcher and Java 17. Make it with
+1. **`FleshCraft-Files`** next to the launcher: the mods and configs, Prism Launcher and Java 17. Make it with
    `tools/make-kit.py` (it only reads and writes local files; run it with `--help`).
 2. **One sign-in with Microsoft in Prism.** Only Prism can do this, and it needs the internet once. The launcher opens
    Prism for it and moves on by itself when it is done.
 3. **Minecraft's own files.** Prism fetches them from Mojang the first time the game is launched there. A kit made with
    `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
 
-Four more files in the kit may not be passed on without their authors' permission: Xaero's Minimap, The Man From The Fog,
-and the shader packs Hysteria and Spooklementary. A kit for your own computers is fine. Get the permissions, or leave the
-files out, before you publish one.
+Two mods in the kit may not be passed on without their authors' permission: Xaero's Minimap and The Man From The Fog. A
+kit for your own computers is fine. Get the permissions, or leave the files out, before you publish one.
+
+The kit has no shader packs, and shaders are off in a new install. Oculus and Embeddium are in it, so players can add a
+shader pack themselves. An update never touches the `shaderpacks` folder or the player's shader settings.
 
 ## Where it installs
 
