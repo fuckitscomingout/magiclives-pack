@@ -121,5 +121,6 @@ func TestPanelsGetClearOnce(t *testing.T) {
 		l = newLauncher() // also after the launcher was closed
 		l.kit = k2
 		check("0")
+		l.logFile.Close() // Windows cannot delete an open file
 	}
 }

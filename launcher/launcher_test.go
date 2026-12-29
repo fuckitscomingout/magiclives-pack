@@ -491,7 +491,7 @@ func TestOfflineProfile(t *testing.T) {
 	accounts := readText(filepath.Join(offlineDir(lay), "accounts.json"))
 	has(t, accounts, "Player_One", `"ownsMinecraft": true`, `"active": true`)
 	hasNot(t, accounts, "SECRET", "Nobody")
-	has(t, readText(filepath.Join(offlineDir(lay), "prismlauncher.cfg")), "ProxyType=HTTP\n", "ProxyAddr=127.0.0.1\n", "ProxyPort=9\n", "AutoUpdate=false\n", "AutomaticJavaDownload=false\n", "Language=de_DE\n", "JvmArgs=-XX:+UseZGC\n", "ApplicationTheme=dark\n")
+	has(t, readText(filepath.Join(offlineDir(lay), "prismlauncher.cfg")), "ProxyType=HTTP\n", "ProxyAddr="+deadEnd()+"\n", "ProxyPort=9\n", "AutoUpdate=false\n", "AutomaticJavaDownload=false\n", "Language=de_DE\n", "JvmArgs=-XX:+UseZGC\n", "ApplicationTheme=dark\n")
 	cfg := readText(filepath.Join(offlineInst(lay), "instance.cfg"))
 	has(t, cfg, "MaxMemAlloc=5000\n", "PreLaunchCommand=\n")
 	hasNot(t, cfg, "http", "JoinServer")
