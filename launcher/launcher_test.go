@@ -295,8 +295,8 @@ func TestInstallFromFolderAndZip(t *testing.T) {
 		if fileExists(filepath.Join(lay.MC, "servers.dat")) {
 			t.Error("a server list was written")
 		}
-		if l.needs != "game" {
-			t.Errorf("without Minecraft's own files the launcher must say so, got %q", l.needs)
+		if l.needs != "account" || !l.first {
+			t.Errorf("nobody has signed in and Minecraft's own files are missing, got %q, %v", l.needs, l.first)
 		}
 		if !fileExists(filepath.Join(l.lay.Root, "desk", desktopIconName)) || !l.icon {
 			t.Error("no Desktop icon")
@@ -518,14 +518,25 @@ func TestOfflineProfile(t *testing.T) {
 }
 
 // fakePrism is a stand-in for Prism that writes the log lines the real one writes, and then what a game writes.
-func fakePrism(t *testing.T, l *launcher, after string) {
+// What Prism 12.0.0 writes about signing in.
+const (
+	signsIn  = `echo '0.4 Debug: AuthFlow: "Logging in with Microsoft account."' >> $P; echo '0.5 Debug: RefreshSchedule: Background account refresh succeeded' >> $P`
+	noAnswer = `echo '0.4 Debug: AuthFlow: "Logging in with Microsoft account."' >> $P; echo '0.5 Warning: OAuth2 request failed: ""' >> $P; echo '0.5 Debug: RefreshSchedule: Background account refresh failed: "Failed to refresh token."' >> $P; sleep 60`
+	refuses  = `echo '0.4 Debug: AuthFlow: "Logging in with Microsoft account."' >> $P; echo '0.5 Warning: OAuth2 request failed: "{\"error\":\"invalid_grant\"}"' >> $P; echo '0.5 Debug: RefreshSchedule: Background account refresh failed: "Failed to refresh token."' >> $P; sleep 2`
+)
+
+// fakePrism puts a script in Prism's place. sign is what happens when it starts with the player's own profile, after is
+// what it does next, in both profiles.
+func fakePrism(t *testing.T, l *launcher, sign, after string) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the stand-in engine is a shell script")
 	}
 	put(t, `#!/bin/bash
-echo "$@" > `+l.lay.Root+`/args
-mkdir -p "$2/logs" "$2/instances/FleshCraft/.minecraft/logs"; P="$2/logs/PrismLauncher-0.log"; G="$2/instances/FleshCraft/.minecraft/logs/latest.log"
+echo "$@" >> `+l.lay.Root+`/args
+D="${0%/*}"; I="`+l.lay.Inst+`"; [ "$1" = -d ] && D="$2" && I="$2/instances/FleshCraft"
+mkdir -p "$D/logs" "$I/.minecraft/logs"; P="$D/logs/PrismLauncher-0.log"; G="$I/.minecraft/logs/latest.log"
 echo '0.1 Debug: <> Settings loaded.' > $P; sleep .2; echo '0.3 Debug: <> Instance "FleshCraft" launching' >> $P; sleep .2
+if [ "$1" != -d ]; then `+sign+`; sleep .2; fi
 `+after+"\n", l.lay.PrismExe)
 }
 
@@ -548,33 +559,44 @@ func runPlay(t *testing.T, l *launcher) (error, []float64) {
 	}
 }
 
+const gameOpens = `echo '[new] ModLauncher running: args' > $G; sleep .4; echo '[new] Requested GL version 4.6 got version 4.6' >> $G; sleep 1`
+
 func TestPlay(t *testing.T) {
 	l := home(t)
 	complete(t, l)
 	put(t, "[old] ModLauncher running\n[old] Requested GL version 4.6 got version 4.6\n", l.lay.MC, "logs", "latest.log") // from the last game
 	put(t, `{"transparency":0,"size":100}`, l.lay.MC, "config", "wigo.json")
-	fakePrism(t, l, `echo '[new] ModLauncher running: args' > $G; sleep .4; echo '[new] Requested GL version 4.6 got version 4.6' >> $G; sleep 1`)
+	fakePrism(t, l, signsIn, gameOpens)
+	l.change(func(s *settings) { s.MemoryMB = 3000 })
 	err, seen := runPlay(t, l)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(seen) != "[0 3 12 28 66 100]" && fmt.Sprint(seen) != "[3 12 28 66 100]" && fmt.Sprint(seen) != "[0 3 12 28 66]" && fmt.Sprint(seen) != "[3 12 28 66]" {
+	if got := strings.Trim(fmt.Sprint(seen), "[]"); !strings.HasPrefix("0 3 12 28 34 66 100", got) && !strings.HasPrefix("3 12 28 34 66 100", got) {
 		t.Errorf("progress %v", seen)
 	}
 	if got := readText(filepath.Join(l.lay.MC, "config", "wigo.json")); got != `{"transparency":50,"size":100}` {
 		t.Errorf("WIGO's panels: %s", got)
 	}
-	if got, want := strings.TrimSpace(readText(filepath.Join(l.lay.Root, "args"))), "-d "+offlineDir(l.lay)+" --launch FleshCraft --offline Player_One"; got != want {
+	// the player's own profile, which can sign in, and no word about a server
+	id := filepath.Base(l.lay.Inst)
+	if got, want := strings.TrimSpace(readText(filepath.Join(l.lay.Root, "args"))), "--launch "+id+" --profile Player_One"; got != want {
 		t.Errorf("Prism was started with\n%s\nwant\n%s", got, want)
+	}
+	cfg := readText(filepath.Join(l.lay.Inst, "instance.cfg"))
+	has(t, cfg, "MaxMemAlloc=3000\n", "PreLaunchCommand=\n")
+	hasNot(t, cfg, "http", "JoinServer")
+	if readText(filepath.Join(l.lay.Data, "accounts.json")) != testAccounts {
+		t.Error("the launcher changed the player's account; only Prism may do that")
 	}
 	stopAll(l.lay)
 	// a crash left its Prism open; the player has another one open, with another Minecraft in it
-	fakePrism(t, l, `[ "$2" = "`+l.lay.Data+`" ] && bash -c 'sleep 60; true' -Djava.library.path=$2/instances/Other/natives `+l.lay.PrismDir+`/jars/NewLaunch.jar; sleep 60`)
+	fakePrism(t, l, "true", `[ "$1" != -d ] && bash -c 'sleep 60; true' -Djava.library.path=$D/instances/Other/natives `+l.lay.PrismDir+`/jars/NewLaunch.jar; sleep 60`)
 	startPrism(l.lay, "-d", offlineDir(l.lay))
-	startPrism(l.lay, "-d", l.lay.Data)
+	startPrism(l.lay)
 	time.Sleep(time.Second)
 	before := processes(l.lay)
-	fakePrism(t, l, `echo '[newer] ModLauncher running: args; got version 4.6' > $G; sleep 1`)
+	fakePrism(t, l, signsIn, `echo '[newer] ModLauncher running: args; got version 4.6' > $G; sleep 1`)
 	if err, _ := runPlay(t, l); err != nil || len(before) != 3 {
 		t.Errorf("with a Prism left open by a crash (%v): %v", before, err)
 	}
@@ -588,12 +610,115 @@ func TestPlay(t *testing.T) {
 			h.Kill()
 		}
 	}
+	// a Prism that is only open for the account makes room for the start
+	fakePrism(t, l, "true", `sleep 60`)
+	startPrism(l.lay)
+	time.Sleep(time.Second)
+	before = processes(l.lay)
+	fakePrism(t, l, signsIn, `echo '[newest] ModLauncher running: args; got version 4.6' > $G; sleep 1`)
+	if err, _ := runPlay(t, l); err != nil || len(before) != 1 || slices.Contains(processes(l.lay), before[0]) {
+		t.Errorf("with an idle Prism open (%v): %v", before, err)
+	}
+}
+
+func TestPlayWithoutInternet(t *testing.T) {
+	l := home(t)
+	complete(t, l)
+	fakePrism(t, l, noAnswer, gameOpens)
+	if err, _ := runPlay(t, l); err != nil {
+		t.Fatal(err)
+	}
+	want := "--launch " + filepath.Base(l.lay.Inst) + " --profile Player_One\n-d " + offlineDir(l.lay) + " --launch FleshCraft --offline Player_One\n"
+	if got := readText(filepath.Join(l.lay.Root, "args")); got != want {
+		t.Errorf("Prism was started with\n%s\nwant\n%s", got, want)
+	}
+	has(t, l.job.Detail, "single-player works")
+	hasNot(t, readText(filepath.Join(offlineDir(l.lay), "accounts.json")), "SECRET")
+	stopAll(l.lay)
+	// the very first start cannot do without
+	os.Remove(filepath.Join(l.lay.Data, "libraries", "a", "b", "c", "1", "c-1.jar"))
+	if err, _ := runPlay(t, l); err == nil || !strings.Contains(err.Error(), "first start fetches Minecraft") || len(processes(l.lay)) > 0 {
+		t.Errorf("a first start without internet: %v, still running %v", err, processes(l.lay))
+	}
+	if l.look(); l.needs != "" || !l.first {
+		t.Errorf("needs %q, first %v", l.needs, l.first)
+	}
+}
+
+// TestSignInAgain: Microsoft can end a sign-in, after a long break for example. Prism asks the player about it.
+func TestSignInAgain(t *testing.T) {
+	l := home(t)
+	complete(t, l)
+	fakePrism(t, l, refuses, `exit 0`)
+	done := make(chan error, 1)
+	go func() { done <- l.play() }()
+	asked := false
+	for {
+		select {
+		case err := <-done:
+			if !asked || err == nil || !strings.Contains(err.Error(), "press Yes") {
+				t.Errorf("asked %v, then %v", asked, err)
+			}
+			if fileExists(offlineDir(l.lay)) {
+				t.Error("started without the internet although Microsoft had answered")
+			}
+			return
+		case <-time.After(20 * time.Millisecond):
+		}
+		l.mu.Lock()
+		asked = asked || l.job.Status == "Sign in again"
+		l.mu.Unlock()
+	}
+}
+
+func TestSignState(t *testing.T) {
+	const asks, fails = `1 AuthFlow: "Logging in with Microsoft account."` + "\n", `2 RefreshSchedule: Background account refresh failed: "x"`
+	for log, want := range map[string]int{
+		"": signNone, asks: signWaits, asks + signedIn: signDone, asks + "Java checker succeeded": signDone,
+		asks + `OAuth2 request failed: ""` + "\n" + fails:                                 signOffline, // no network
+		asks + `OAuth2 request failed: "<html>log in to the hotel</html>"` + "\n" + fails: signOffline,
+		asks + `OAuth2 request failed: "{\"error\":\"invalid_grant\"}"` + "\n" + fails:    signRefused,
+		asks + "Reply error: QNetworkReply::HostNotFoundError\n" + fails:                  signOffline,
+		asks + "Reply error: QNetworkReply::ServiceUnavailableError\n" + fails:            signOffline,
+		asks + "Reply error: QNetworkReply::AuthenticationRequiredError\n" + fails:        signRefused,
+		asks + " Internal error no.: QNetworkReply::TimeoutError\n" + fails:               signOffline,
+		asks + fails: signRefused,
+		asks + `OAuth2 request failed: "{\"error\":\"invalid_grant\"}"` + "\n" + asks:            signWaits, // signing in again
+		asks + `OAuth2 request failed: "{\"error\":\"invalid_grant\"}"` + "\n" + asks + signedIn: signDone,
+	} {
+		if got := signState(log); got != want {
+			t.Errorf("%d instead of %d for\n%s", got, want, log)
+		}
+	}
+}
+
+// TestSigningIn: Prism is opened for the sign-in, and closed when the account is there.
+func TestSigningIn(t *testing.T) {
+	l := home(t)
+	complete(t, l)
+	os.Remove(filepath.Join(l.lay.Data, "accounts.json"))
+	fakePrism(t, l, "true", "sleep 60")
+	l.look()
+	if l.startPlay(); l.phase != "signin" || l.needs != "account" {
+		t.Fatalf("phase %s, needs %q", l.phase, l.needs)
+	}
+	if err := l.openPrism(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if l.look(); l.phase != "signin" || len(processes(l.lay)) == 0 {
+		t.Fatalf("Prism has to stay until the player has signed in: phase %s, %v", l.phase, processes(l.lay))
+	}
+	put(t, testAccounts, l.lay.Data, "accounts.json")
+	if l.look(); l.phase != "idle" || l.account != "Player_One" || len(processes(l.lay)) > 0 {
+		t.Errorf("after the sign-in: phase %s, account %q, still open %v", l.phase, l.account, processes(l.lay))
+	}
 }
 
 func TestPlayStopsAndFails(t *testing.T) {
 	l := home(t)
 	complete(t, l)
-	fakePrism(t, l, `sleep 60`)
+	fakePrism(t, l, signsIn, `sleep 60`)
 	idle := func() {
 		for i := 0; i < 200 && l.busy(); i++ {
 			time.Sleep(20 * time.Millisecond)
@@ -621,7 +746,7 @@ func TestPlayStopsAndFails(t *testing.T) {
 	}
 	l.stopPlay()
 	idle()
-	fakePrism(t, l, `echo '1.0 Critical: Launch failed: no idea' >> $P; exit 1`)
+	fakePrism(t, l, signsIn, `echo '1.0 Critical: Launch failed: no idea' >> $P; exit 1`)
 	err, _ := runPlay(t, l)
 	if err == nil {
 		t.Fatal("a game that closes at once must be an error")
@@ -633,8 +758,8 @@ func TestPlayStopsAndFails(t *testing.T) {
 		{`sleep 2; true`, "too much memory"},
 		{`true`, "too much memory"}, // gone before anyone saw it
 	} {
-		fakePrism(t, l, `echo '1.0 Critical: [launcher.task.net.download] no way out' >> $P; echo '1.1 -Djava.library.path=natives' >> $P
-G=$G bash -c "`+c.game+`" -Djava.library.path=natives "$2/instances/FleshCraft/natives"; echo '3.0 Critical: exit code 1' >> $P; sleep 60`)
+		fakePrism(t, l, signsIn, `echo '1.0 Critical: [launcher.task.net.download] no way out' >> $P; echo '1.1 -Djava.library.path=natives' >> $P
+G=$G bash -c "`+c.game+`" -Djava.library.path=natives "$I/natives"; echo '3.0 Critical: exit code 1' >> $P; sleep 60`)
 		os.Remove(gameLog(l.lay))
 		began := time.Now()
 		if err, _ := runPlay(t, l); err == nil || !strings.Contains(err.Error(), c.says) || time.Since(began) > 14*time.Second || len(processes(l.lay)) > 0 {
@@ -643,8 +768,10 @@ G=$G bash -c "`+c.game+`" -Djava.library.path=natives "$2/instances/FleshCraft/n
 		has(t, l.details(), "Prism: 3.0 Critical: exit code 1")
 		hasNot(t, l.details(), "Prism: 1.0 Critical: [launcher.task.net")
 	}
+	// the internet goes away in the middle of the first start
 	os.Remove(filepath.Join(l.lay.Data, "libraries", "a", "b", "c", "1", "c-1.jar"))
-	if err, _ := runPlay(t, l); err == nil || !strings.Contains(err.Error(), "One of Minecraft's own files is missing") {
+	fakePrism(t, l, signsIn, `exit 1`)
+	if err, _ := runPlay(t, l); err == nil || !strings.Contains(err.Error(), "Not everything arrived") {
 		t.Errorf("missing library: %v", err)
 	}
 }

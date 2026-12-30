@@ -60,7 +60,7 @@ func processes(lay layout) (list []process) {
 		line := commandLine(h)
 		windows.CloseHandle(h)
 		if at := strings.ToLower(windows.UTF16ToString(buf[:n])); e == nil && (strings.HasPrefix(at, folder) || at == java) {
-			p := process{int(pe.ProcessID), name != "prismlauncher.exe", isOurs(lay, line) || line == ""}
+			p := process{pid: int(pe.ProcessID), game: name != "prismlauncher.exe", ours: isOurs(lay, line) || line == ""}
 			list, parents, ours[p.pid] = append(list, p), append(parents, int(pe.ParentProcessID)), p.ours
 		}
 	}

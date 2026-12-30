@@ -3,10 +3,13 @@
 One program for Windows, macOS and Linux. It installs FleshCraft from files that are already on the computer, sets how
 much memory the game gets, and starts the game.
 
-**It uses the internet for one thing.** While it installs, it downloads the shader, Complementary Reimagined, from Modrinth
-(`shader.go`). Without the internet it installs everything else and the game starts without a shader. Opening the
-launcher and pressing PLAY make no connections: there is no update check, no server status and no server address in it.
-Minecraft itself is started by Prism Launcher, in a separate offline profile that cannot reach the internet either.
+**The launcher itself uses the internet for one thing.** While it installs, it downloads the shader, Complementary
+Reimagined, from Modrinth (`shader.go`). Without the internet it installs everything else and the game starts without a
+shader. It has no update check, no server status and no server address, and it never joins a server by itself.
+
+**PLAY starts the game signed in.** The launcher hands the start to Prism Launcher, which signs the player in with
+Microsoft. So Minecraft's own Multiplayer menu works, like in any other launcher. Without the internet, PLAY starts the
+game for one player.
 
 ## What a player sees
 
@@ -16,16 +19,17 @@ Minecraft itself is started by Prism Launcher, in a separate offline profile tha
 | Install | installs from a `FleshCraft-Files` folder or zip next to the launcher, or from one chosen with Browse |
 | Memory | Automatic, 3, 4, 6 or 8 GB |
 | Options | start right away, full or calm motion, repair or update from files, open the game folder, Desktop icon, account, copy details |
+| Sign in | opens Prism for the player's Microsoft account, only when there is none yet |
 | Loading | the real start of the game, read from Prism's log and the game's log, with a Stop button |
 
 ## What a new computer needs
 
 1. **`FleshCraft-Files`** next to the launcher: the mods and configs, Prism Launcher and Java 17. Make it with
    `tools/make-kit.py` (it only reads and writes local files; run it with `--help`).
-2. **One sign-in with Microsoft in Prism.** Only Prism can do this, and it needs the internet once. The launcher opens
-   Prism for it and moves on by itself when it is done.
-3. **Minecraft's own files.** Prism fetches them from Mojang the first time the game is launched there. A kit made with
-   `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
+2. **One sign-in with Microsoft in Prism.** Only Prism can do this. The launcher opens it, and an empty Prism shows one
+   button, Add Microsoft account. When the account is there, the launcher closes Prism and moves on by itself.
+3. **Minecraft's own files.** Prism fetches them from Mojang on the first PLAY, which therefore needs the internet. A kit
+   made with `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
 
 **The shader is not in the kit, and must never be.** Its license (Complementary License Agreement 1.8, section 1.2) lets
 modpacks use it only through Modrinth or CurseForge, unmodified. The kit's list holds its Modrinth address and SHA-512,
@@ -88,6 +92,17 @@ For scripts and tests:
 | `message.go` | a message that has to work without the page, as one picture in the same look |
 | `nonetwork.go` | options that stop the browser engine from contacting anything by itself |
 
+**What PLAY does** (`launch.go`): it starts Prism with the player's own profile (`--launch`, `--profile`) and reads Prism's
+log. There are three ways on:
+
+- Prism has signed the player in: the game starts. On the first start Prism fetches Minecraft and puts Forge together.
+- Nobody answered, or Microsoft's servers have trouble: the launcher closes that Prism and starts the game again in the
+  offline profile, for single-player. After 30 seconds without an answer it does the same.
+- Microsoft answered no, for example after months without playing: Prism asks the player to sign in again, and the
+  launcher says which button to press.
+
+Whether somebody owns Minecraft is decided by Microsoft and Prism alone. Without an account that owns it, there is no PLAY.
+
 **The offline profile** is a second Prism folder, `<install folder>/offline`. Its proxy is a dead end (`deadEnd` in
 `profile.go`: port 9 of this computer, on Windows the address 0.0.0.0), so whatever Prism tries by itself stops there.
 Its big folders are links to the ones the game already has: nothing is stored twice and the worlds are the same. It
@@ -118,7 +133,7 @@ CRAFT moves over them too (`glow`).
 
 ## Rules
 
-- No network code outside `shader.go`, and no address but Modrinth's in it. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
+- No network code outside `shader.go`, and no address but Modrinth's in it. Signing in is Prism's job. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
 - No smooth text. The browser and the system would each draw letters in their own smooth way, so neither gets to write
   anything: no fonts, no tooltips, no message boxes. `text_test.go` fails when one appears, or when a sentence is too long
   for its place. Only the title bar and the window for choosing a file belong to the system.

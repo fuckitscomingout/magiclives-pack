@@ -48,7 +48,9 @@ type launcher struct {
 	kit      *kit
 	locked   bool   // the kit is there, but the system does not let us read it
 	asked    bool   // our window is open and has asked how things are
-	needs    string // "" ready, "game" Minecraft's own files are missing, "account" nobody has signed in yet
+	needs    string // "" ready, "account" nobody has signed in yet
+	first    bool   // the next start fetches Minecraft's own files
+	signing  bool   // this launcher opened Prism for the sign-in, and closes it when that is done
 	account  string
 	ready    bool // FleshCraft is installed
 	icon     bool // the Desktop icon exists and opens this version
@@ -106,10 +108,8 @@ func (l *launcher) memory() int {
 func (l *launcher) look() {
 	l.lay = getLayout()
 	ready := fileExists(l.lay.PrismExe) && fileExists(filepath.Join(l.lay.Inst, "instance.cfg"))
-	needs, account := "", accountName(l.lay)
-	if missing := missingGameFiles(l.lay); len(missing) > 0 {
-		needs = "game"
-	} else if account == "" {
+	needs, account, first := "", accountName(l.lay), len(missingGameFiles(l.lay)) > 0
+	if account == "" {
 		needs = "account"
 	}
 	icon := fileExists(filepath.Join(desktopDir(), desktopIconName)) && isThisProgram(l.lay.Starter)
@@ -120,11 +120,19 @@ func (l *launcher) look() {
 		have, locked = findKit(chosen, l.lay)
 	}
 	l.mu.Lock()
-	l.ready, l.needs, l.account, l.icon, l.kit, l.locked, l.looked = ready, needs, account, icon, have, locked, time.Now()
+	l.ready, l.needs, l.first, l.account, l.icon, l.kit, l.locked, l.looked = ready, needs, first, account, icon, have, locked, time.Now()
+	done := l.signing && needs == ""
 	if l.phase == "signin" && needs == "" {
 		l.phase = "idle" // the sign-in is done
 	}
+	if done {
+		l.signing = false
+	}
 	l.mu.Unlock()
+	if done {
+		l.say("Signed in as " + account)
+		closePrism(l.lay)
+	}
 }
 
 func (l *launcher) json() []byte {
@@ -143,7 +151,7 @@ func (l *launcher) json() []byte {
 	}
 	b, _ := json.Marshal(map[string]any{
 		"version": launcherVersion, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
-		"installed": l.ready, "needs": l.needs, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion,
+		"installed": l.ready, "needs": l.needs, "first": l.first, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion,
 		"canStop": l.stop != nil, "note": l.note,
 		"ram": map[string]int{"total": l.totalRAM, "auto": autoRAM(l.totalRAM), "chosen": l.set.MemoryMB},
 	})
@@ -267,12 +275,9 @@ func (l *launcher) checkSignIn() {
 	l.look()
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	switch l.needs {
-	case "":
+	if l.needs == "" {
 		l.phase, l.note = "idle", ""
-	case "game":
-		l.note = "Not yet: some of Minecraft is still missing. In Prism, press Launch once and wait for the game to open."
-	default:
+	} else {
 		l.note = "Not yet: Prism has no account that owns Minecraft. Finish signing in there first."
 	}
 }
@@ -374,7 +379,7 @@ func (l *launcher) details() string {
 	if missing := missingGameFiles(l.lay); len(missing) > 0 {
 		out += "\nMinecraft files that are missing:\n" + strings.Join(missing, "\n") + "\n"
 	}
-	for _, p := range []string{prismLog(l.lay), gameLog(l.lay)} {
+	for _, p := range []string{prismLog(l.lay.Data), prismLog(offlineDir(l.lay)), gameLog(l.lay)} {
 		if t := tail(p, 60); t != "" {
 			out += "\nEnd of " + p + ":\n" + t + "\n"
 		}

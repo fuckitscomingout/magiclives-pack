@@ -81,9 +81,8 @@ function take(s) {
     : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
   part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit;
   part('#signin-text').ink = INK[s.note ? 'blood' : 'bone'];
-  text('#signin-text', s.note || (s.needs === 'game'
-    ? 'Minecraft itself belongs to Mojang, so FleshCraft cannot bring it along. This button opens Prism. Sign in there with your Microsoft account and press Launch once, so Prism can fetch Minecraft.'
-    : 'FleshCraft plays offline, but Minecraft needs to see once that you own it. This button opens Prism. Add your Microsoft account there, and this screen moves on by itself.'));
+  text('#signin-text', s.note || 'Minecraft has to know that you own it. This button opens Prism. Press Add Microsoft account there and sign in. Then come back: this screen moves on by itself.');
+  text('#home-foot', s.first ? 'The first start fetches Minecraft. It needs internet.' : 'No internet? Single-player still works.');
   const j = s.job || {};
   if (s.phase === 'working') {
     text('#working-big', `${Math.floor(j.percent || 0)}%`); text('#working-status', j.status || ''); text('#working-detail', j.detail || '');
