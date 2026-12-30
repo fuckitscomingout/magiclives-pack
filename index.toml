@@ -10,7 +10,7 @@ hash = "5506acfe7ba6f31cf319f0fbd917b6170ae41784be3fab64d5aed1895d7f09b0"
 
 [[files]]
 file = "README.md"
-hash = "559a1e2ca3b03609f5bc5ac99836be16aa2e5f0b9b6c928af2778fcecd3ec172"
+hash = "f0396341cc9704c368b771f8db5bc4cd8b8ffe3f4b7e051ab58d5e1f28f08ec8"
 
 [[files]]
 file = "config/curios-common.toml"
@@ -23,11 +23,6 @@ hash = "f704b08b6456fd5357eb92edfe2f1d0a56e2525b6d6765913f6e93f1f36ebe6e"
 preserve = true
 
 [[files]]
-file = "config/man_config.toml"
-hash = "47a1e9fb07d69a50e9ab371826d318751af6353e14d03dad619985e58ec8a4d1"
-preserve = true
-
-[[files]]
 file = "config/oculus.properties"
 hash = "7588e4725aca888818cf7b9f6e1216f130fa047a92c47fc0042855ac5e319ce5"
 preserve = true
@@ -35,16 +30,6 @@ preserve = true
 [[files]]
 file = "config/wigo.json"
 hash = "4237e2267144f04b3d6c5513b64b9c0a6fd32d92328ab86b3d5f75a161e9ad7f"
-preserve = true
-
-[[files]]
-file = "config/xaero/minimap/client.cfg"
-hash = "80c77d2c2882d29b5ae19be7588b19fd6e9ef6ef1a9b66feda121bde76943263"
-preserve = true
-
-[[files]]
-file = "config/xaero/minimap/profiles/default.cfg"
-hash = "ff920ecbe932923fc8872802deb4b5e7ccdf4d4f71864739ed5636e36b39c6e9"
 preserve = true
 
 [[files]]
@@ -77,18 +62,8 @@ hash = "5ef885f9912ff6aa73db254b63a3cd22520f06261bc3c38e7c92f449806a9044"
 metafile = true
 
 [[files]]
-file = "mods/the-man-from-the-fog.pw.toml"
-hash = "eec9ff79b99892b38e7589a28af9c9ea428e4ac9d9f62cf82df504dfad4fd97d"
-metafile = true
-
-[[files]]
 file = "mods/wigo.pw.toml"
 hash = "4773391733585005e8890e2ed02e710c780de5a36faf4b2b6e5f2d5d5b10bfcc"
-metafile = true
-
-[[files]]
-file = "mods/xaeros-minimap.pw.toml"
-hash = "5897f458285d512c3c6d2ca4d82747fc6e2828a562b209312ccbb74d5cc15125"
 metafile = true
 
 [[files]]

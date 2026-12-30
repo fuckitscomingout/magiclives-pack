@@ -177,7 +177,7 @@ func TestSentencesFit(t *testing.T) {
 	errors := 0
 	for _, f := range []string{"kit.go", "launch.go", "launcher.go", "sys_linux.go"} {
 		for _, m := range regexp.MustCompile(`(?:&problem\{"[^"]+", |p\.text = )(.+?)\}?\n`).FindAllStringSubmatch(all[f], -1) {
-			said := regexp.MustCompile(`"([^"]*)"`).ReplaceAllString(regexp.MustCompile(` \+ (err\.Error\(\)|f\.Path|what|platformKey\(\)|javaKey|getLayout\(\)\.Root)|(f\.Path|what) \+ `).ReplaceAllString(m[1], `"mods/man-from-the-fog-1.4.1.jar"`), "$1")
+			said := regexp.MustCompile(`"([^"]*)"`).ReplaceAllString(regexp.MustCompile(` \+ (err\.Error\(\)|f\.Path|what|platformKey\(\)|javaKey|getLayout\(\)\.Root)|(f\.Path|what) \+ `).ReplaceAllString(m[1], `"mods/ferritecore-6.0.1-forge.jar"`), "$1")
 			errors++
 			if strings.Contains(m[1], "err.Error()") {
 				continue // it ends with the computer's own words, which can be long: they are what gets cut off
