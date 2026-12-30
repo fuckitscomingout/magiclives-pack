@@ -9,6 +9,6 @@
 <key>CFBundleShortVersionString</key><string>@VER@</string>
 <key>CFBundleVersion</key><string>@VER@</string>
 <key>CFBundleIconFile</key><string>FleshCraft</string>
-<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
