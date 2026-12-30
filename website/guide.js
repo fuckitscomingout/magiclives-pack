@@ -9,11 +9,23 @@ const install = {
   text: 'FleshCraft opens. Press INSTALL and wait until PLAY appears. It takes about a minute.',
   picture: { name: 'FleshCraft', parts: [['word', 25, 24], ['slab', 25, 62, 140, 'INSTALL', 'hot']] },
 };
-const signIn = {
-  title: 'Sign in once',
-  text: 'Press PLAY, then SIGN IN. A program called Prism opens. Press Add Microsoft account there and sign in with the account that has Minecraft: Java Edition.',
-  picture: { name: 'Prism Launcher', parts: [['icon', 14, 30], ['text', 44, 34, 'Only the first time'], ['button', 25, 68, 140, 'Add Microsoft account', 'hot']] },
-};
+const signIn = [
+  {
+    title: 'Press PLAY, then SIGN IN',
+    text: 'Minecraft has to know that you own it. That is why a program called Prism opens. It only asks this the first time.',
+    picture: { name: 'FleshCraft', parts: [['word', 25, 24], ['slab', 25, 62, 140, 'SIGN IN', 'hot']] },
+  },
+  {
+    title: 'Add your account',
+    text: 'In the Prism window, press Add Microsoft account.',
+    picture: { name: 'Prism Launcher', parts: [['icon', 14, 30], ['text', 44, 34, 'Add Microsoft account'], ['button', 14, 64, 162, 'Add Microsoft account', 'hot']] },
+  },
+  {
+    title: 'Sign in with Microsoft',
+    text: 'Press Sign in with Microsoft. Your browser opens. Sign in there with the account that has Minecraft: Java Edition, then go back to FleshCraft.',
+    picture: { name: 'Add Microsoft Account', parts: [['button', 14, 34, 162, 'Sign in with Microsoft', 'hot'], ['small', 14, 66, 'FleshCraft never sees'], ['small', 14, 78, 'your password.']] },
+  },
+];
 const play = (rest) => ({
   title: 'Press PLAY',
   text: `The first start fetches Minecraft, so it takes a few minutes. Next time, open FleshCraft on your Desktop. ${rest}`,
@@ -29,6 +41,7 @@ const anyone = [
   ['It says that a file is damaged or missing.', 'The download was cut off. Delete it and download it again.'],
   ['The shader could not be downloaded.', 'FleshCraft works without it. With internet, open Options in the launcher, then Game files, and choose the file you downloaded. That adds it.'],
   ['Minecraft says that you do not own it.', 'Sign in with the Microsoft account that bought Minecraft: Java Edition. Bedrock and Xbox editions do not count.'],
+  ['The Add Microsoft account button is gone.', 'Press SIGN IN in FleshCraft once more. That opens it again.'],
   ['There is no internet.', 'After the first start, PLAY still starts single-player without it.'],
   ['Something else is wrong.', 'Press Copy details in the launcher. That text says what went wrong, so send it along when you ask for help.'],
 ];
@@ -50,10 +63,10 @@ export const systems = {
         title: 'Press Run anyway', text: 'A new button appears in the same window. Press Run anyway.',
         picture: { name: '', parts: [['text', 12, 20, 'Windows protected your PC'], ['small', 12, 38, 'App: FleshCraft-Windows.exe'], ['small', 12, 50, 'Publisher: Unknown publisher'], ['button', 34, 78, 74, 'Run anyway', 'hot'], ['button', 114, 78, 66, "Don't run"]] },
       },
-      install, signIn, play('You can delete the file you downloaded.'),
+      install, ...signIn, play('You can delete the file you downloaded.'),
     ],
     help: [
-      ['The browser does not keep the file.', 'In Edge, open the list of downloads, point at the file, press the three dots and choose Keep. Then press Show more and Keep anyway.'],
+      ['The browser does not keep the file.', 'In Edge, open the list of downloads, point at the file, press the three dots and choose Keep. In the next window, press the small arrow next to Delete, then Keep anyway.'],
       ['There is no Run anyway.', 'Press More info first. The button only appears after that.'],
       ...anyone,
     ],
@@ -67,22 +80,23 @@ export const systems = {
         picture: { name: 'Downloads', twice: true, parts: [['icon', 14, 30], ['text', 44, 34, 'FleshCraft Launcher'], ['text', 44, 66, 'FleshCraft-Mac.zip', 'hot'], ['file', 18, 60]] },
       },
       {
-        title: 'Open it, press Done', text: 'Double-click FleshCraft Launcher. Your Mac stops it, because it does not come from the App Store. Press Done. Do not press Move to Trash.',
-        picture: { name: '', parts: [['text', 16, 22, '\u201cFleshCraft Launcher\u201d'], ['text', 16, 36, 'Not Opened'], ['button', 16, 58, 158, 'Done', 'hot'], ['button', 16, 80, 158, 'Move to Trash']] },
+        title: 'Open it, press Done', text: 'Double-click FleshCraft Launcher. Your Mac stops it, because it does not come from the App Store. Press Done, not the blue button.',
+        picture: { name: '', parts: [['text', 16, 22, '\u201cFleshCraft Launcher\u201d'], ['text', 16, 36, 'Not Opened'], ['button', 16, 56, 158, 'Move to Trash'], ['button', 16, 78, 158, 'Done', 'hot']] },
       },
       {
         title: 'Press Open Anyway', text: 'Open the Apple menu, then System Settings, then Privacy & Security. Scroll all the way down. Next to FleshCraft Launcher, press Open Anyway.',
         picture: { name: 'Privacy & Security', parts: [['small', 12, 28, '\u201cFleshCraft Launcher\u201d'], ['small', 12, 40, 'was blocked to protect your Mac.'], ['button', 88, 66, 90, 'Open Anyway', 'hot']] },
       },
       {
-        title: 'Once more', text: 'Your Mac asks again. Press Open Anyway, then use Touch ID or type the password of your Mac. It only asks this once.',
-        picture: { name: '', parts: [['text', 16, 18, 'Open'], ['text', 16, 31, '\u201cFleshCraft Launcher\u201d?'], ['button', 16, 54, 158, 'Open Anyway', 'hot'], ['button', 16, 78, 158, 'Done']] },
+        title: 'Once more', text: 'Your Mac asks again. Press Open Anyway, not the blue button. Then use Touch ID or type the password of your Mac. It only asks this once.',
+        picture: { name: '', parts: [['text', 16, 23, 'Open \u201cFleshCraft Launcher\u201d?'], ['button', 16, 42, 158, 'Move to Trash'], ['button', 16, 62, 158, 'Open Anyway', 'hot'], ['button', 16, 82, 158, 'Done']] },
       },
-      install, signIn, play('You can delete what you downloaded.'),
+      install, ...signIn, play('You can delete what you downloaded.'),
     ],
     help: [
       ['There is no Open Anyway.', 'It only shows for about an hour after the warning. Double-click FleshCraft Launcher again, press Done, and go straight back to Privacy & Security.'],
       ['Your Mac says that it is damaged.', 'The download was cut off. Move FleshCraft Launcher and the zip to the Trash and download it again.'],
+      ['Your Mac asks about your Desktop.', 'Press Allow. FleshCraft puts its icon there.'],
       ...anyone.slice(1),
     ],
   },
@@ -98,7 +112,7 @@ export const systems = {
         title: 'Run it', text: 'Open that folder, right-click the file FleshCraft and choose Run as a Program. On some systems you double-click it and choose Execute.',
         picture: { name: 'FleshCraft', parts: [['icon', 14, 32], ['text', 44, 36, 'FleshCraft'], ['button', 44, 58, 116, 'Run as a Program', 'hot']] },
       },
-      install, signIn, play('You can delete what you downloaded.'),
+      install, ...signIn, play('You can delete what you downloaded.'),
     ],
     help: [
       ['There is no Run as a Program.', 'Right-click the file, open Properties, and allow it to run as a program. Or open a terminal in that folder and type ./FleshCraft'],
