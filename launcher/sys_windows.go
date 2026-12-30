@@ -133,7 +133,7 @@ func raisePrism(lay layout) {
 func openWindows(lay layout, game bool, kind string) (list []uintptr) {
 	ours := map[uint32]bool{}
 	for _, p := range processes(lay) {
-		ours[uint32(p.pid)] = p.ours && p.game == game
+		ours[uint32(p.pid)] = p.game == game && (p.ours || !game) // the player may have opened Prism for the account
 	}
 	var class *uint16
 	if kind != "" {

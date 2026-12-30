@@ -85,11 +85,11 @@ func fileSize(p string) int64 {
 	return 0
 }
 
-// id tells two kits apart that have the same version number.
+// id tells two downloads apart that have the same version number, also when only the launcher is new.
 func (k *kit) id() string {
 	b, _ := json.Marshal(k.kitList)
 	s := newSHA()
-	s.Write(b)
+	s.Write(append(b, launcherVersion...))
 	return s.hex()[:16]
 }
 
