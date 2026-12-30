@@ -2,7 +2,7 @@
 
 Nothing here is published. It is meant to go live together with FleshCraft 1.0.0, after a review.
 
-The last change to the launcher, the build scripts or the site is commit `COMMIT`. Commits after it only change this file.
+The last change to the launcher, the build scripts or the site is commit `2e0a13c2024d84e4a47c555bdc22cc4478844f21`. Commits after it only change this file.
 
 ## For players
 
@@ -69,6 +69,9 @@ That builds the launcher and all three downloads in about half a minute, once Pr
 the list of contents, the checksums, and the site's `config.js` and `licenses.txt`. It refuses a jar with another version, and
 checks the checksum of everything it fetches. It publishes nothing.
 
+Players are offered UPDATE when the mods or the launcher's version differ. After a change to the launcher alone, raise
+`launcherVersion` in `launcher/main.go`, or players keep their old launcher.
+
 ## How it was tested
 
 All on cloud computers, with mod 0.9.1.2.
@@ -82,7 +85,9 @@ All on cloud computers, with mod 0.9.1.2.
 - Windows Server 2022: SmartScreen's warnings, install, Desktop icon, SIGN IN up to Microsoft's page, UPDATE and Later.
 - macOS 26 on an Apple chip: the warnings up to the password question, install, Desktop icon, SIGN IN up to Microsoft's page,
   UPDATE and Later.
-- RETEST
+- These tests found that Prism could open hidden behind the launcher on Windows, and that Prism asked Mac players about its
+  own updates. Both are fixed and were tested again, together with pressing SIGN IN a second time after canceling.
+- A last fresh install from the finished Linux download, with the same stand-in, reached the title screen after 43 seconds.
 
 **Site**
 - Chrome, Firefox and WebKit (Safari's engine): DOWNLOAD picks the right file and shows the steps, Back works.
