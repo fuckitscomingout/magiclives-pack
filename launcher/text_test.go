@@ -122,7 +122,7 @@ func TestNoMessageBoxes(t *testing.T) {
 	}
 }
 
-// Idir did not want these two lines (28 December 2026).
+// TestLinesThatAreGone: these lines were taken out for good.
 func TestLinesThatAreGone(t *testing.T) {
 	for f, text := range source(t) {
 		if m := regexp.MustCompile(`(?i)everything here is alive|most of it is hungry|everything it needs is on|tagline`).FindString(text); m != "" {

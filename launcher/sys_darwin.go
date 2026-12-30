@@ -34,6 +34,12 @@ func processes(lay layout) (list []process) {
 
 // startPrism starts Prism. When it only starts the game, it stays behind the launcher and does not take the keyboard.
 func startPrism(lay layout, args ...string) error {
+	// Prism's updater asks from the second start on whether it may look for updates, in front of the game. The answer is no,
+	// unless the player has given another one. It is not in Prism's own settings file
+	const prism, updates = "org.prismlauncher.PrismLauncher", "SUEnableAutomaticChecks"
+	if exec.Command("/usr/bin/defaults", "read", prism, updates).Run() != nil {
+		exec.Command("/usr/bin/defaults", "write", prism, updates, "-bool", "false").Run()
+	}
 	how := []string{"-n", "-a", lay.PrismApp, "--args"}
 	if slices.Contains(args, "--launch") {
 		how = append([]string{"-g"}, how...)
