@@ -230,7 +230,8 @@ function resize() {
   if (phone && innerWidth === wide && Math.abs(innerHeight - high) < 160) return; // the browser's own bars came or went
   wide = innerWidth; high = innerHeight;
   tall = innerWidth < innerHeight * 1.05; document.documentElement.classList.toggle('tall', tall);
-  if (tall) measureGrid(207, 300); else measureGrid(412, 212);
+  if (tall) measureGrid(207, phone ? 300 : 410); // beside another window, NEXT has to be in view without scrolling
+  else measureGrid(412, 212);
   const w = document.documentElement.clientWidth, cols = Math.floor(w / grid.c), rows = Math.floor(innerHeight / grid.c), css = document.documentElement.style;
   grid.w = Math.ceil(w / grid.c); grid.h = Math.ceil(Math.max(innerHeight, full.offsetHeight) / grid.c); grid.side = tall ? Math.max(0, Math.floor((cols - 207) / 2)) : 0;
   land.gap = tall ? 26 : Math.round(clamp((rows - 196) * 0.5, 22, 40)); land.y = tall ? Math.max(rows - (phone ? 202 : 212), 214) : Math.round((rows - 26 - 82 - land.gap) / 2) + 46 + land.gap;
