@@ -27,9 +27,6 @@ Minecraft itself is started by Prism Launcher, in a separate offline profile tha
 3. **Minecraft's own files.** Prism fetches them from Mojang the first time the game is launched there. A kit made with
    `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
 
-Two mods in the kit may not be passed on without their authors' permission: Xaero's Minimap and The Man From The Fog. A
-kit for your own computers is fine. Get the permissions, or leave the files out, before you publish one.
-
 **The shader is not in the kit, and must never be.** Its license (Complementary License Agreement 1.8, section 1.2) lets
 modpacks use it only through Modrinth or CurseForge, unmodified. The kit's list holds its Modrinth address and SHA-512,
 taken from `shaderpacks/complementary-reimagined.pw.toml`. The pack has no settings file for it either. A new install has

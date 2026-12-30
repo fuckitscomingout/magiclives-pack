@@ -26,8 +26,7 @@ Already have a shader? It stays, with your settings. You can switch in the same 
   under the [Complementary License Agreement 1.8](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/main/License.txt).
   Any shader problem in FleshCraft is FleshCraft's responsibility. Please report it to us, not to EminGT.
 - Shader loader: [Oculus](https://www.curseforge.com/minecraft/mc-mods/oculus) with [Embeddium](https://www.curseforge.com/minecraft/mc-mods/embeddium).
-- Also in the pack: The Man From The Fog, GeckoLib, Curios, Xaero's Minimap,
-  FerriteCore.
+- Also in the pack: GeckoLib, Curios, FerriteCore.
 - [What is going on (WIGO)](https://github.com/eyecrasher0/what-is-going-on) by EyeCrasher: nearby players see
   your open menus as floating panels within 8 blocks (chat drafts are not shared unless you turn it on;
   press F8 for settings, including turning sharing off). GPL-3.0-only;
