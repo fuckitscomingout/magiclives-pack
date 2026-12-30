@@ -392,7 +392,7 @@ func TestBadKits(t *testing.T) {
 		t.Error("a damaged file was installed")
 	}
 	os.Remove(filepath.Join(dir, "pack", "mods", "a.jar"))
-	if err := use(); err == nil || !strings.Contains(err.Error(), "missing pack/mods/a.jar") {
+	if err := use(); err == nil || !strings.Contains(err.Error(), "pack/mods/a.jar is not in this copy") {
 		t.Errorf("missing file: %v", err)
 	}
 	if runtime.GOOS != "windows" && os.Getuid() != 0 {

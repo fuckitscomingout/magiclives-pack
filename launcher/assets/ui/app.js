@@ -75,11 +75,11 @@ function take(s) {
   row('auto', s.auto ? 'On' : 'Off'); row('motion', calm() ? 'Calm' : 'Full'); row('choose', 'Choose'); row('folder', 'Open', !s.installed); row('icon', s.icon ? 'Done' : 'Add', !s.installed);
   row('signin', s.account || 'Sign in', !s.installed); row('copy', copied > performance.now() ? 'Copied' : 'Copy');
   const kit = s.kit;
-  text('#setup-lead', kit ? 'It is already on this computer.' : s.locked ? 'The game files are locked.' : 'The game files are missing.');
-  text('#setup-text', kit ? `Install puts FleshCraft together from ${kit.name}.`
-    : s.locked ? 'Move them and this launcher into a new folder in your home folder.'
-    : 'Put the FleshCraft-Files folder next to this launcher, or choose it here.');
-  part('#setup-go').set(kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit;
+  text('#setup-lead', s.update ? `FleshCraft ${kit.version} is new.` : kit ? 'Ready to install.' : s.locked ? 'The game files are locked.' : 'The game files are missing.');
+  text('#setup-text', s.update ? 'Update takes a moment. Your worlds and settings stay.' : kit ? (kit.own ? `FleshCraft ${kit.version}, Minecraft ${kit.minecraft}.` : `FleshCraft ${kit.version}, from ${kit.name}.`)
+    : s.locked ? 'Move FleshCraft into a new folder in your home folder.'
+    : 'Download FleshCraft again, or choose the file you have here.');
+  part('#setup-go').set(s.update ? 'UPDATE' : kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit || kit.own && !s.update; part('#setup-choose').set(s.update ? 'Later' : 'Browse');
   part('#signin-text').ink = INK[s.note ? 'blood' : 'bone'];
   text('#signin-text', s.note || 'Minecraft has to know that you own it. This button opens Prism. Press Add Microsoft account there and sign in. Then come back: this screen moves on by itself.');
   text('#home-foot', s.first ? 'The first start fetches Minecraft. It needs internet.' : 'No internet? Single-player still works.');
@@ -113,7 +113,7 @@ let asked = '', leaving = false;
 function follow(first) {
   const p = state.phase;
   if (p === 'playing') return finish();
-  const base = p === 'idle' ? (state.installed ? 'home' : 'setup') : p;
+  const base = p === 'idle' ? (state.installed && !state.update ? 'home' : 'setup') : p;
   if (base === asked && !first) return;
   asked = base; if (base === 'home' || base === 'setup') back = base;
   show(base, first ? 'wake' : base === 'launching' ? 'swallow' : 'blink');
@@ -265,6 +265,7 @@ function goBack() {
 addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled || !b.closest('.live')) return;
   if (b.id === 'setup-go') act(state.kit ? 'install' : 'choose');
+  else if (b.id === 'setup-choose' && state.update) act('later');
   else if (b.dataset.do) act(b.dataset.do);
   else if (b.dataset.go) show(b.dataset.go);
   else if ('back' in b.dataset) goBack();

@@ -134,6 +134,10 @@ func (u *ui) do(job, v string) error {
 		l.retry()
 	case "choose":
 		return u.choose()
+	case "later":
+		l.mu.Lock()
+		l.later, l.update = true, false
+		l.mu.Unlock()
 	case "back":
 		l.back()
 	case "check":
@@ -212,7 +216,7 @@ func runGUI(l *launcher) {
 		u.close()
 	}
 	l.mu.Lock()
-	rightAway := l.set.RightAway && l.ready && l.needs == ""
+	rightAway := l.set.RightAway && l.ready && l.needs == "" && !l.update
 	l.mu.Unlock()
 	if rightAway {
 		l.startPlay()

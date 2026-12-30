@@ -62,7 +62,7 @@ func (l *launcher) play() error {
 		return &problem{"Nobody has signed in", "Open Options, then Account, and sign in once with your Microsoft account."}
 	}
 	if findJava(lay) == "" {
-		return &problem{"Java is missing", "Minecraft runs on Java 17. Open Options, then Game files, and choose FleshCraft-Files to put it back."}
+		return &problem{"Java is missing", "Minecraft runs on Java 17. Open Options, then Game files, and choose the FleshCraft file you downloaded to put it back."}
 	}
 	mem, vers := l.memory(), componentVersions(lay.Inst)
 	about := fmt.Sprintf("Minecraft %s, Forge %s, %.3g GB of memory", vers["net.minecraft"], vers["net.minecraftforge"], float64(mem)/1024)

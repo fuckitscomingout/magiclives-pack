@@ -14,7 +14,7 @@ func copySelf(lay layout) error {
 	if err != nil || samePath(exe, lay.Starter) {
 		return err
 	}
-	b, err := os.ReadFile(exe)
+	b, err := readProgram(exe)
 	if err != nil {
 		return err
 	}

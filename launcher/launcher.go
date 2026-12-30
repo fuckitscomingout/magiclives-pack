@@ -53,6 +53,8 @@ type launcher struct {
 	signing  bool   // this launcher opened Prism for the sign-in, and closes it when that is done
 	account  string
 	ready    bool // FleshCraft is installed
+	update   bool // and this download has a newer one
+	later    bool // which the player does not want now
 	icon     bool // the Desktop icon exists and opens this version
 	note     string
 	looked   time.Time
@@ -116,11 +118,15 @@ func (l *launcher) look() {
 	l.mu.Lock()
 	chosen, have, locked, asked := l.set.KitPath, l.kit, l.locked, l.asked
 	l.mu.Unlock()
-	if asked && !ready && (have == nil || !fileExists(have.Path)) { // not without need: macOS may ask the player about the folder, in front of our window
+	var in installed
+	if json.Unmarshal([]byte(readText(l.installedFile())), &in); have == nil && ownKit() != nil {
+		have, locked = ownKit(), false
+	} else if asked && !ready && (have == nil || !fileExists(have.Path)) { // not without need: macOS may ask the player about the folder, in front of our window
 		have, locked = findKit(chosen, l.lay)
 	}
 	l.mu.Lock()
 	l.ready, l.needs, l.first, l.account, l.icon, l.kit, l.locked, l.looked = ready, needs, first, account, icon, have, locked, time.Now()
+	l.update = ready && !l.later && ownKit().brings(in)
 	done := l.signing && needs == ""
 	if l.phase == "signin" && needs == "" {
 		l.phase = "idle" // the sign-in is done
@@ -147,11 +153,11 @@ func (l *launcher) json() []byte {
 	defer l.mu.Unlock()
 	var k any
 	if l.kit != nil {
-		k = map[string]string{"name": l.kit.Name, "version": l.kit.Version}
+		k = map[string]any{"name": l.kit.Name, "version": l.kit.Version, "minecraft": l.kit.Minecraft, "own": l.kit == ownKit()}
 	}
 	b, _ := json.Marshal(map[string]any{
 		"version": launcherVersion, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
-		"installed": l.ready, "needs": l.needs, "first": l.first, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion,
+		"installed": l.ready, "update": l.update, "needs": l.needs, "first": l.first, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion,
 		"canStop": l.stop != nil, "note": l.note,
 		"ram": map[string]int{"total": l.totalRAM, "auto": autoRAM(l.totalRAM), "chosen": l.set.MemoryMB},
 	})
@@ -254,7 +260,7 @@ func (l *launcher) useKit(p string) error {
 	k, err := readKit(p)
 	if err != nil {
 		l.say("Not a kit: " + p + ": " + err.Error())
-		return &problem{"Those are not the files", "Choose the FleshCraft-Files zip, or the file fleshcraft-files.json inside the FleshCraft-Files folder."}
+		return &problem{"Those are not the files", "Choose the FleshCraft file you downloaded. A FleshCraft-Files zip works too, or the file fleshcraft-files.json in such a folder."}
 	}
 	l.change(func(s *settings) { s.KitPath = k.Path })
 	l.mu.Lock()
@@ -413,9 +419,7 @@ func isThisProgram(p string) bool {
 	s.Lock()
 	defer s.Unlock()
 	if !fi.ModTime().Equal(s.at) || fi.Size() != s.size {
-		a, _ := sha256Of(p)
-		b, _ := sha256Of(exe)
-		s.at, s.size, s.same = fi.ModTime(), fi.Size(), a == b
+		s.at, s.size, s.same = fi.ModTime(), fi.Size(), programSum(p) == programSum(exe)
 	}
 	return s.same
 }

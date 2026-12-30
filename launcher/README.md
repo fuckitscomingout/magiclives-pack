@@ -1,7 +1,7 @@
 # FleshCraft launcher
 
-One program for Windows, macOS and Linux. It installs FleshCraft from files that are already on the computer, sets how
-much memory the game gets, and starts the game.
+One program for Windows, macOS and Linux. It installs FleshCraft from the files it brings along, sets how much memory the
+game gets, and starts the game.
 
 **The launcher itself uses the internet for one thing.** While it installs, it downloads the shader, Complementary
 Reimagined, from Modrinth (`shader.go`). Without the internet it installs everything else and the game starts without a
@@ -16,16 +16,35 @@ game for one player.
 | Screen | What it does |
 | --- | --- |
 | Home | PLAY, Memory, Options |
-| Install | installs from a `FleshCraft-Files` folder or zip next to the launcher, or from one chosen with Browse |
+| Install | installs from the files in the download. A newer download that is opened later offers itself here as an update |
 | Memory | Automatic, 3, 4, 6 or 8 GB |
 | Options | start right away, full or calm motion, repair or update from files, open the game folder, Desktop icon, account, copy details |
 | Sign in | opens Prism for the player's Microsoft account, only when there is none yet |
 | Loading | the real start of the game, read from Prism's log and the game's log, with a Stop button |
 
+## The downloads for players
+
+    tools/make-downloads.py --mod magiclives-1.0.0.jar --version 1.0.0 --sources
+
+makes one file for each system in `dist/downloads`, with the launcher and everything it installs, and writes the version,
+addresses, sizes and checksums into `website/config.js`. It publishes nothing. `--help` explains the rest.
+
+| Download | What it is |
+| --- | --- |
+| `FleshCraft-Windows.exe` | the launcher, with its files behind it in the same file as a zip |
+| `FleshCraft-Mac.zip` | the app, with its files in `Contents/Resources/FleshCraft-Files` |
+| `FleshCraft-Linux.tar.gz` | a folder with the launcher, made like the one for Windows |
+| `FleshCraft-Sources.zip` | the source code that some licenses ask for. It belongs next to the others in the release |
+
+`own.go` finds these files. The copy that the Desktop icon opens is the launcher alone, so the download can be deleted.
+Whose work is inside, and where its source code is, stands in `licenses/READ-ME.txt`. When a version of Prism, Java or a
+mod changes, change that file and the tables in `make-downloads.py` too.
+
+A launcher without files looks for a `FleshCraft-Files` folder or zip next to it (`tools/make-kit.py`), or asks for one.
+
 ## What a new computer needs
 
-1. **`FleshCraft-Files`** next to the launcher: the mods and configs, Prism Launcher and Java 17. Make it with
-   `tools/make-kit.py` (it only reads and writes local files; run it with `--help`).
+1. **The download**: the mods and configs, Prism Launcher and Java 17.
 2. **One sign-in with Microsoft in Prism.** Only Prism can do this. The launcher opens it, and an empty Prism shows one
    button, Add Microsoft account. When the account is there, the launcher closes Prism and moves on by itself.
 3. **Minecraft's own files.** Prism fetches them from Mojang on the first PLAY, which therefore needs the internet. A kit
@@ -82,7 +101,8 @@ For scripts and tests:
 | File | Job |
 | --- | --- |
 | `launcher.go` | what the launcher is doing now, settings, error messages, log |
-| `kit.go` | `FleshCraft-Files`: find it, check every file by SHA-256, install, repair, update |
+| `kit.go` | the files to install: find them, check every one by SHA-256, install, repair, update |
+| `own.go` | the files that came in the same download as the launcher |
 | `shader.go` | download the shader from Modrinth during an install; the only file that may use the internet |
 | `engine.go` | unpack Prism and Java, write the game's settings |
 | `profile.go` | the offline profile (below) |

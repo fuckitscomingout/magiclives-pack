@@ -74,7 +74,7 @@ func launcherFolder() string {
 }
 
 func chooseFile() (string, error) {
-	const script = `POSIX path of (choose file with prompt "Choose FleshCraft-Files: the zip, or fleshcraft-files.json in the folder")`
+	const script = `POSIX path of (choose file with prompt "Choose the FleshCraft file you downloaded")`
 	out, _ := exec.Command("/usr/bin/osascript", "-e", script).Output()
 	return strings.TrimSpace(string(out)), nil
 }

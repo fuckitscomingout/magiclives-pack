@@ -3,13 +3,18 @@
 
 The shader is not in it: its license forbids handing the file out. The list only says where Modrinth has it.
 
-  make-kit.py --game GAME --archives ARCHIVES --out OUT/FleshCraft-Files [--minecraft PRISM_DATA] [--zip]
+  make-kit.py --game GAME --archives ARCHIVES --out OUT/FleshCraft-Files [--system mac] [--mod JAR --version 1.0.0]
+              [--minecraft PRISM_DATA] [--zip]
+
+To make the downloads for players, use make-downloads.py, which calls this tool.
 
   GAME        the game folder of an up-to-date FleshCraft (…/instances/MagicLives/.minecraft). The mods are taken from
               there, and each one is checked against the pack's own list.
   ARCHIVES    a folder with the official downloads of Prism Launcher and Java 17, as many systems as you like:
                 PrismLauncher-Windows-MinGW-w64-Portable-*.zip   PrismLauncher-macOS-*.zip   PrismLauncher-Linux-Qt6-Portable-*.tar.gz
                 OpenJDK17U-jre_x64_windows_*.zip   OpenJDK17U-jre_x64_linux_*.tar.gz   OpenJDK17U-jre_{aarch64,x64}_mac_*.tar.gz
+  --system    windows, mac or linux: only what that system needs
+  --mod       a FleshCraft mod that is not in the pack's list yet, with its version. It takes the place of the listed one.
   PRISM_DATA  Prism's data folder. Adds Minecraft's own files, so that not even Prism has to fetch them. Such a kit is
               for your own computers only: Minecraft belongs to Mojang and may not be passed on.
 
@@ -23,6 +28,15 @@ ENGINES = {r"PrismLauncher-Windows-MinGW-w64-Portable-([\d.]+)\.zip": "windows-a
 JAVAS = {r"OpenJDK17U-jre_x64_windows_hotspot_([\d.]+)_\d+\.zip": "windows-amd64", r"OpenJDK17U-jre_x64_linux_hotspot_([\d.]+)_\d+\.tar\.gz": "linux-amd64",
          r"OpenJDK17U-jre_aarch64_mac_hotspot_([\d.]+)_\d+\.tar\.gz": "darwin-arm64", r"OpenJDK17U-jre_x64_mac_hotspot_([\d.]+)_\d+\.tar\.gz": "darwin-amd64"}
 
+SYSTEMS = {"windows": "windows", "mac": "darwin", "linux": "linux"}
+
+
+def mod_version(jar):
+    """The version that a FleshCraft mod gives itself."""
+    with zipfile.ZipFile(jar) as z:
+        mods = tomllib.loads(z.read("META-INF/mods.toml").decode("utf-8"))["mods"]
+    return next((m["version"] for m in mods if m["modId"] == "magiclives"), "none, this is another mod")
+
 
 def digest(path, kind="sha256"):
     with open(path, "rb") as f:
@@ -33,12 +47,17 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--pack", type=Path, default=Path(__file__).resolve().parents[2], help="the pack's repository (default: this one)")
     a.add_argument("--game", type=Path, required=True); a.add_argument("--archives", type=Path, required=True); a.add_argument("--out", type=Path, required=True)
-    a.add_argument("--minecraft", type=Path); a.add_argument("--zip", action="store_true", help="also write OUT.zip")
+    a.add_argument("--minecraft", type=Path); a.add_argument("--system", choices=SYSTEMS)
+    a.add_argument("--mod", type=Path); a.add_argument("--version"); a.add_argument("--zip", action="store_true", help="also write OUT.zip")
     o = a.parse_args()
     if o.out.exists():
         sys.exit(f"{o.out} already exists")
+    if bool(o.mod) != bool(o.version):
+        sys.exit("--mod and --version belong together")
+    if o.mod and (has := mod_version(o.mod)) != o.version:
+        sys.exit(f"{o.mod.name} says that it is version {has}, not {o.version}")
     pack = tomllib.loads((o.pack / "pack.toml").read_text("utf-8"))
-    kit = {"format": 1, "version": pack["version"], "minecraft": pack["versions"]["minecraft"], "forge": pack["versions"]["forge"], "keep": [], "engine": {}, "java": {}, "downloads": [], "files": []}
+    kit = {"format": 1, "version": o.version or pack["version"], "minecraft": pack["versions"]["minecraft"], "forge": pack["versions"]["forge"], "keep": [], "engine": {}, "java": {}, "downloads": [], "files": []}
     problems = []
 
     def add(source, name):
@@ -64,6 +83,9 @@ def main():
                 kit["downloads"].append({"path": name, "name": meta["name"], "url": get["url"], "sha512": get["hash"]})
                 continue
             source, want, kind = o.game / name, meta["download"]["hash"], meta["download"]["hash-format"]
+            if o.mod and f["file"] == "mods/magiclives.pw.toml":
+                name = f"mods/magiclives-{o.version}+{kit['minecraft']}-forge.jar"
+                source, want, kind = o.mod, digest(o.mod), "sha256"
         if not source.is_file():
             problems.append(f"missing: {source}")
         elif digest(source, kind) != want:
@@ -76,9 +98,14 @@ def main():
         shutil.rmtree(o.out, ignore_errors=True)
         sys.exit("\n".join(problems) + "\nBring that FleshCraft up to date first.")
 
+    for p in sorted((Path(__file__).resolve().parents[1] / "licenses").iterdir()):
+        add(p, f"licenses/{p.name}")
+
     for p in sorted(o.archives.iterdir()):
         for folder, key, names in (("engine", "engine", ENGINES), ("java", "java", JAVAS)):
             for pattern, system in names.items():
+                if o.system and not system.startswith(SYSTEMS[o.system]):
+                    continue
                 if m := re.fullmatch(pattern, p.name):
                     add(p, f"{folder}/{p.name}")
                     kit[key][system] = {"file": f"{folder}/{p.name}", "version": m[1]}
