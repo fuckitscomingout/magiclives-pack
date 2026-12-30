@@ -158,6 +158,7 @@ func (u *ui) do(job, v string) error {
 	case "folder":
 		return openFolder(l.lay.MC)
 	case "icon":
+		l.change(func(s *settings) { s.Icon = "" }) // make it anew, whatever is there
 		if err := makeShortcuts(l, l.lay); err != nil {
 			return err
 		}

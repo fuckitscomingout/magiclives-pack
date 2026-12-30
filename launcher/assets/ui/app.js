@@ -76,12 +76,12 @@ function take(s) {
   row('signin', s.account || 'Sign in', !s.installed); row('copy', copied > performance.now() ? 'Copied' : 'Copy');
   const kit = s.kit;
   text('#setup-lead', s.update ? `FleshCraft ${kit.version} is new.` : kit ? 'Ready to install.' : s.locked ? 'The game files are locked.' : 'The game files are missing.');
-  text('#setup-text', s.update ? 'Update takes a moment. Your worlds and settings stay.' : kit ? (kit.own ? `FleshCraft ${kit.version}, Minecraft ${kit.minecraft}.` : `FleshCraft ${kit.version}, from ${kit.name}.`)
+  text('#setup-text', s.update ? 'Your worlds and settings stay.' : kit ? (kit.own ? `FleshCraft ${kit.version}, Minecraft ${kit.minecraft}.` : `FleshCraft ${kit.version}, from ${kit.name}.`)
     : s.locked ? 'Move FleshCraft into a new folder in your home folder.'
     : 'Download FleshCraft again, or choose the file you have here.');
   part('#setup-go').set(s.update ? 'UPDATE' : kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit || kit.own && !s.update; part('#setup-choose').set(s.update ? 'Later' : 'Browse');
   part('#signin-text').ink = INK[s.note ? 'blood' : 'bone'];
-  text('#signin-text', s.note || 'Minecraft has to know that you own it. This button opens Prism. Press Add Microsoft account there and sign in. Then come back: this screen moves on by itself.');
+  text('#signin-text', s.note || 'Minecraft has to know that you own it. This button opens Prism. Press Add Microsoft account there, then Sign in with Microsoft. When you are done, this screen moves on by itself.');
   text('#home-foot', s.first ? 'The first start fetches Minecraft. It needs internet.' : 'No internet? Single-player still works.');
   const j = s.job || {};
   if (s.phase === 'working') {

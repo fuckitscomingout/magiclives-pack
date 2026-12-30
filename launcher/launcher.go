@@ -19,6 +19,7 @@ type settings struct {
 	Motion    string `json:"motion"`    // "full" or "calm"; empty follows the computer's own setting
 	KitPath   string `json:"kitPath"`   // where the FleshCraft files were last found
 	WigoClear bool   `json:"wigoClear"` // clearPanels has been here
+	Icon      string `json:"icon"`      // the Desktop icon that was made last, on a Mac
 }
 
 // job is what the launcher is doing at the moment, for the page to show.

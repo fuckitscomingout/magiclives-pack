@@ -328,7 +328,13 @@ func (l *launcher) openPrism() error {
 	}
 	l.say("Opening Prism Launcher for the player's account")
 	l.mu.Lock()
-	l.signing = l.signing || l.phase == "signin" && len(processes(l.lay)) == 0
+	first := l.phase == "signin"
 	l.mu.Unlock()
+	if first { // a Prism that is still open, after Cancel for example, no longer shows that one button
+		fresh := !closePrism(l.lay)
+		l.mu.Lock()
+		l.signing = fresh
+		l.mu.Unlock()
+	}
 	return startPrism(l.lay, prismArgs(l.lay)...)
 }

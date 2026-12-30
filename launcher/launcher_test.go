@@ -709,6 +709,14 @@ func TestSigningIn(t *testing.T) {
 	if l.look(); l.phase != "signin" || len(processes(l.lay)) == 0 {
 		t.Fatalf("Prism has to stay until the player has signed in: phase %s, %v", l.phase, processes(l.lay))
 	}
+	before := processes(l.lay)
+	if err := l.openPrism(); err != nil { // pressed once more, after closing Prism's question
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if after := processes(l.lay); len(after) != len(before) || after[0].pid == before[0].pid {
+		t.Errorf("a second SIGN IN has to start Prism afresh: %v, then %v", before, after)
+	}
 	put(t, testAccounts, l.lay.Data, "accounts.json")
 	if l.look(); l.phase != "idle" || l.account != "Player_One" || len(processes(l.lay)) > 0 {
 		t.Errorf("after the sign-in: phase %s, account %q, still open %v", l.phase, l.account, processes(l.lay))
