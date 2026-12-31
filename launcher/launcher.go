@@ -192,6 +192,11 @@ func (l *launcher) start(name, phase string, run func() error) {
 	l.mu.Unlock()
 	go func() {
 		err := run()
+		if err != nil {
+			l.mu.Lock()
+			l.alone = false // the game's window didn't come: this one is itself again, with its Stop button and its hum
+			l.mu.Unlock()
+		}
 		l.look()
 		switch {
 		case err == nil && name == "play":

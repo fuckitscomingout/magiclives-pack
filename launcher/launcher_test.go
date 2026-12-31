@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -652,6 +653,30 @@ func TestGameGoesOn(t *testing.T) {
 	fakePrism(t, l, signsIn, gameOpens)
 	if err, seen := runPlay(t, l); err != nil || l.goesOn || slices.Max(seen) < 60 { // the very last step may come too late to be seen here
 		t.Errorf("without that window: %v, goes on %v, progress %v", err, l.goesOn, seen)
+	}
+}
+
+// While the game loads, the page has no Stop button and no hum, because the game's own window has neither. When the game
+// doesn't come after all, both are back at once, also for the next try.
+func TestAStartThatFailsIsForgotten(t *testing.T) {
+	l := home(t)
+	for _, end := range []error{errStopped, errors.New("gone"), nil} {
+		l.start("play", "launching", func() error {
+			l.mu.Lock()
+			l.goesOn, l.alone = true, true
+			l.mu.Unlock()
+			return end
+		})
+		for i := 0; i < 500 && l.busy(); i++ {
+			time.Sleep(10 * time.Millisecond)
+		}
+		var page struct {
+			Phase string
+			Alone bool
+		}
+		if err := json.Unmarshal(l.json(), &page); err != nil || page.Alone != (end == nil) {
+			t.Errorf("a start that ends with %v: phase %s, alone %v, %v", end, page.Phase, page.Alone, err)
+		}
 	}
 }
 
