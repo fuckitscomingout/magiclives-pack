@@ -191,7 +191,7 @@ def main():
         said.append(f"{file.name}  {size:,} bytes\n  sha256 {sha}\n  the launcher, and:")
         said += [f"    {f['sha256']}  {f['size']:>12,}  {f['path']}" for f in json.loads((kits[system] / "fleshcraft-files.json").read_text("utf-8"))["files"]] + [""]
     base = f"https://github.com/{REPO}/releases/download/{tag}/"
-    chan, jar = o.out / "channel", o.out / o.mod.name
+    chan, jar = o.out / "channel", o.out / f"magiclives-{o.version}+{pack['versions']['minecraft']}-forge.jar"
     chan.mkdir()
     shutil.copyfile(o.mod, jar)
     kit = json.loads((kits["linux"] / "fleshcraft-files.json").read_text("utf-8"))
