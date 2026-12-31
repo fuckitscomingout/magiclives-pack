@@ -13,6 +13,9 @@ import (
 	"time"
 )
 
+// No test may ask the real channel: what is published there would decide whether it passes.
+func init() { updateURL = "https://127.0.0.1:1/channel.json" }
+
 // standIn is a stand-in for GitHub's releases: channel.json and the files it names.
 type standIn struct {
 	srv   *httptest.Server
