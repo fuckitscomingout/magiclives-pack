@@ -126,6 +126,9 @@ func TestUpdates(t *testing.T) {
 			t.Errorf("%s: %q", p, got)
 		}
 	}
+	if old, _ := filepath.Glob(filepath.Join(l.lay.Root, "replaced", "mods", "magiclives-*")); len(old) != 1 {
+		t.Errorf("kept aside: %v", old)
+	}
 	if fileExists(filepath.Join(l.lay.Root, "update")) {
 		t.Error("the downloaded files were not cleared away")
 	}

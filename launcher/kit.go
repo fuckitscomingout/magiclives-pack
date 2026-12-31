@@ -404,6 +404,12 @@ func (l *launcher) tidy(now []string) {
 			continue
 		}
 		os.MkdirAll(filepath.Dir(to), 0o755)
+		if strings.HasPrefix(path.Base(p), "magiclives-") { // FleshCraft's jar is big and comes with every update: only the last one stays aside
+			older, _ := filepath.Glob(filepath.Join(filepath.Dir(to), "magiclives-*.jar"))
+			for _, o := range older {
+				os.Remove(o)
+			}
+		}
 		os.Remove(to)
 		if err := os.Rename(from, to); err == nil {
 			l.say("   moved an older file away: " + p)

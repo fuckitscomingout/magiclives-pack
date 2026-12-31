@@ -54,6 +54,10 @@ func serveUI(l *launcher) (*ui, error) {
 		return nil, err
 	}
 	ln, err := net.Listen("tcp4", "127.0.0.1:"+env("ML_UI_PORT", "0"))
+	for i := 0; err != nil && l.updated && i < 20; i++ { // the launcher that started this one may still hold the port
+		time.Sleep(250 * time.Millisecond)
+		ln, err = net.Listen("tcp4", "127.0.0.1:"+env("ML_UI_PORT", "0"))
+	}
 	if err != nil {
 		return nil, err
 	}
