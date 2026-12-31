@@ -145,11 +145,12 @@ def touch(first, second, slow, level=-36.0):
                            (0.012, piece("meat", second, 0.05, 0.8 * slow, under=1000, over=170, rise=0.013, fall=0.040, level=-5))), 0.07, -11, dark=800), level)
 
 
-def press(at, pinch, deep, hide, level=-26.0):
-    """A press: a palm sinks into leather with something soft under it."""
-    return done(inside(mix((0, piece("clay", 0.052, 0.10, deep, 0.85 * deep, under=430, over=55, rise=0.003, fall=0.09, level=1)),
-                           (0.004, piece("leather", at, 0.15, 0.92, 0.8, under=(2100, 700), over=120, rise=0.006, fall=0.10, level=hide)),
-                           (0.018, piece("meat", pinch, 0.06, 0.8, under=1900, over=250, rise=0.005, fall=0.03, level=-10))), 0.16, -15), level)
+def press(at, pinch, level=-26.0):
+    """A press: a palm sinks into leather with something soft and wet under it. The moments of the leather are chosen with
+    care: around 0.6 s it creaks long and low, and that sounds comical; after 0.26 s it comes twice."""
+    return done(inside(mix((0, piece("clay", 0.052, 0.10, 0.92, 0.78, under=430, over=55, rise=0.003, fall=0.09, level=1)),
+                           (0.004, piece("leather", at, 0.15, 0.92, 0.8, under=(2100, 700), over=120, rise=0.006, fall=0.10, level=-2.5)),
+                           (0.018, piece("meat", pinch, 0.06, 0.8, under=1900, over=250, rise=0.005, fall=0.03, level=-7))), 0.16, -15), level)
 
 
 def back(at, deep, level=-27.0):
@@ -162,9 +163,9 @@ def toggle(on, level=-26.5):
     """A switch: on, something takes hold; off, it lets go. The same two parts, the other way round."""
     if on:
         return done(inside(mix((0, piece("clay", 0.055, 0.07, 0.78, under=300, over=60, rise=0.004, fall=0.05, level=0)),
-                               (0.082, piece("gel", 5.293, 0.055, 0.50, 0.66, under=1700, over=220, rise=0.005, fall=0.05, level=-3)),
+                               (0.082, piece("gel", 3.987, 0.055, 0.50, 0.66, under=1700, over=220, rise=0.005, fall=0.05, level=-3)),
                                (0.088, piece("clay", 0.055, 0.06, 1.02, under=420, over=80, rise=0.004, fall=0.05, level=-3))), 0.16, -15), level)
-    return done(inside(mix((0, piece("gel", 5.293, 0.055, 0.56, 0.36, under=(1500, 500), over=180, rise=0.005, fall=0.07, level=-3)),
+    return done(inside(mix((0, piece("gel", 3.987, 0.055, 0.56, 0.36, under=(1500, 500), over=180, rise=0.005, fall=0.07, level=-3)),
                            (0.004, piece("clay", 0.055, 0.06, 0.92, 0.8, under=360, over=70, rise=0.004, fall=0.05, level=-4)),
                            (0.092, piece("clay", 0.055, 0.09, 0.62, 0.52, under=230, over=50, rise=0.006, fall=0.10, level=0))), 0.20, -14, dark=450), level)
 
@@ -262,11 +263,11 @@ def hum(own, level=-32.0):
 # ---- files ----------------------------------------------------------------------------------------------------------
 def make(own):
     yield "hum", hum(own)
-    for i, how in enumerate([(3.620, 19.540, 0.80), (2.236, 5.216, 0.62), (21.286, 2.700, 0.70), (2.700, 3.022, 0.84), (19.540, 2.236, 0.90), (5.216, 21.286, 0.86)], 1):
+    for i, how in enumerate([(3.627, 7.362, 0.82), (2.236, 5.216, 0.62), (21.286, 2.700, 0.70), (2.700, 3.022, 0.84), (19.540, 2.236, 0.90), (5.216, 21.286, 0.86)], 1):
         yield f"touch-{i}", touch(*how)
-    for i, how in enumerate([(0.60, 2.336, 0.92, -6), (0.785, 12.735, 0.84, -2), (1.03, 2.706, 0.98, -1)], 1):
+    for i, how in enumerate([(0.38, 14.522), (1.19, 20.377), (0.50, 16.187)], 1):
         yield f"press-{i}", press(*how)
-    for i, how in enumerate([(0.62, 1.0), (0.98, 0.92)], 1):
+    for i, how in enumerate([(0.45, 0.92), (1.30, 0.86)], 1):
         yield f"back-{i}", back(*how)
     yield "on", toggle(True)
     yield "off", toggle(False)
