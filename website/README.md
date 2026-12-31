@@ -30,15 +30,11 @@ This makes the downloads in `launcher/dist/downloads` and rewrites `config.js` a
 
 1. Run the command above with the final mod. Test all three downloads.
 2. Commit the new `config.js` and `licenses.txt`.
-3. On GitHub, make a release with the tag `fleshcraft-1.0.0`. Attach `FleshCraft-Windows.exe`, `FleshCraft-Mac.zip`,
-   `FleshCraft-Linux.tar.gz`, `FleshCraft-Sources.zip` and `SHA256SUMS`. **Turn off "Set as the latest release"**: the
-   older launcher finds its updates through "latest". With the command line:
-
-       cd launcher/dist/downloads
-       gh release create fleshcraft-1.0.0 --latest=false --title "FleshCraft 1.0.0" FleshCraft-* SHA256SUMS
-
+3. Run `launcher/dist/downloads/PUBLISH.sh`. It makes the release `fleshcraft-1.0.0` with the downloads, the sources,
+   the bare mod jar and the checksums, **not** as the latest release (the older launcher finds its updates through
+   "latest"), and then puts the update channel live. See `CHANGES_AUTOUPDATE.md`.
 4. Open every address in `config.js` once and compare the checksum of the file with the one in there.
-5. Publish this folder as it is.
+5. Publish this folder as it is. GitHub Pages serves it from the branch `site` (see `CHANGES_AUTOUPDATE.md`).
 6. Open the site on a computer and a phone, press DOWNLOAD, and follow the steps.
 
 If something is wrong with the downloads later, put the earlier `config.js` back and publish the folder again. Keep the
