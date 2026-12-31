@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Make the three downloads for players. Each one is a single file with the launcher and everything it installs.
 
-  make-downloads.py --mod magiclives-1.0.0.jar --version 1.0.0 [--sources]
+  make-downloads.py --mod magiclives-1.0.0.jar [--version 1.0.0] [--sources]
+
+The version is the one the mod jar gives itself, unless --version says otherwise (then both have to agree).
 
 It writes into launcher/dist/downloads (or --out):
   FleshCraft-Windows.exe     the launcher with its files behind it in the same file
   FleshCraft-Mac.zip         the app with its files inside, for Apple chips and Intel
   FleshCraft-Linux.tar.gz    a folder with the launcher, made like the one for Windows
+  magiclives-….jar           the mod jar itself, for the server
+  channel/                   the update channel: channel.json and the files it names (see update.go)
+  PUBLISH.sh, NOTES.md       the commands that publish all of it as a GitHub release, and its text
   CONTENTS.txt, SHA256SUMS   what is in them, and the checksums
   FleshCraft-Sources.zip     with --sources: the source code that the licenses of Java, Prism and some mods ask for.
                              It belongs next to the downloads in the release.
@@ -19,7 +24,7 @@ and the version, addresses, sizes and checksums into website/config.js (--websit
 
 This tool does not publish anything.
 """
-import argparse, gzip, hashlib, io, json, re, shutil, subprocess, sys, tarfile, tomllib, urllib.request, zipfile
+import argparse, gzip, hashlib, io, json, re, shutil, subprocess, sys, tarfile, tomllib, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -96,16 +101,42 @@ def check(kit):
                 sys.exit(f"{f['path']} is {m[1]}, which must not be in a download")
 
 
+def mod_version(jar):
+    with zipfile.ZipFile(jar) as z:
+        mods = tomllib.loads(z.read("META-INF/mods.toml").decode("utf-8"))["mods"]
+    return next((m["version"] for m in mods if m["modId"] == "magiclives"), "")
+
+
+REPO = "fuckitscomingout/magiclives-pack"
+PUBLISH = """#!/bin/bash
+# Publishes FleshCraft {version}: first its release, then the update channel that points to it. Run it in this folder,
+# with the GitHub CLI signed in to an account that may write to {repo}.
+set -euo pipefail
+cd "$(dirname "$0")"
+gh release create {tag} -R {repo} --latest=false --title "FleshCraft {version}" --notes-file NOTES.md \\
+  FleshCraft-Windows.exe FleshCraft-Mac.zip FleshCraft-Linux.tar.gz {sources}{jar} SHA256SUMS channel/*
+gh release view fleshcraft-channel -R {repo} >/dev/null 2>&1 || \\
+  gh release create fleshcraft-channel -R {repo} --prerelease --latest=false --title "FleshCraft updates" \\
+    --notes "The launcher reads channel.json here to find the current FleshCraft. Nothing to download by hand."
+gh release upload fleshcraft-channel -R {repo} channel/channel.json --clobber
+echo "FleshCraft {version} is published. Launchers pick it up at their next PLAY."
+"""
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("--mod", type=Path, required=True); a.add_argument("--version", required=True); a.add_argument("--tag")
+    a.add_argument("--mod", type=Path, required=True); a.add_argument("--version"); a.add_argument("--tag")
     a.add_argument("--out", type=Path, default=LAUNCHER / "dist/downloads"); a.add_argument("--cache", type=Path)
     a.add_argument("--website", type=Path, default=PACK / "website"); a.add_argument("--no-website", action="store_true")
     a.add_argument("--sources", action="store_true"); a.add_argument("--no-build", action="store_true")
     o = a.parse_args()
+    has = mod_version(o.mod)
+    if o.version and o.version != has:
+        sys.exit(f"{o.mod.name} says that it is version {has or 'nothing'}, not {o.version}")
+    o.version = has
     tag, dist = o.tag or f"fleshcraft-{o.version}", LAUNCHER / "dist"
     if not re.fullmatch(r"\d+(\.\d+)+", o.version):
-        sys.exit("--version has to be numbers with dots, like 1.0.0")
+        sys.exit(f"the version has to be numbers with dots, like 1.0.0, not {o.version!r}")
     cache = o.cache or Path.home() / ".cache/fleshcraft-downloads"
     print("Official files")
     for name, (url, want) in ARCHIVES.items():
@@ -159,6 +190,29 @@ def main():
         config[system] = {"file": file.name, "url": f"https://github.com/fuckitscomingout/magiclives-pack/releases/download/{tag}/{file.name}", "bytes": size, "sha256": sha}
         said.append(f"{file.name}  {size:,} bytes\n  sha256 {sha}\n  the launcher, and:")
         said += [f"    {f['sha256']}  {f['size']:>12,}  {f['path']}" for f in json.loads((kits[system] / "fleshcraft-files.json").read_text("utf-8"))["files"]] + [""]
+    base = f"https://github.com/{REPO}/releases/download/{tag}/"
+    chan, jar = o.out / "channel", o.out / o.mod.name
+    chan.mkdir()
+    shutil.copyfile(o.mod, jar)
+    kit = json.loads((kits["linux"] / "fleshcraft-files.json").read_text("utf-8"))
+    files, urls = [f for f in kit["files"] if f["path"].startswith(("pack/", "licenses/"))], {}
+    for f in files:
+        if f["sha256"] == digest(o.mod):
+            name = jar.name
+        else:
+            name = re.sub(r"[^A-Za-z0-9._-]", ".", f["path"])
+            shutil.copyfile(kits["linux"] / f["path"], chan / name)
+        urls[f["path"]] = base + urllib.parse.quote(name)
+    lver = re.search(r'launcherVersion *= *"([\d.]+)"', (LAUNCHER / "main.go").read_text("utf-8"))[1]
+    programs = {}
+    for key, name, src in (("windows-amd64", "launcher-windows-amd64.exe", dist / "FleshCraft-Launcher.exe"),
+                           ("darwin", "launcher-darwin", app / "Contents/MacOS" / app.stem),
+                           ("linux-amd64", "launcher-linux-amd64", dist / "FleshCraft-Launcher-Linux")):
+        shutil.copyfile(src, chan / name)
+        programs[key] = {"url": base + name, "size": (chan / name).stat().st_size, "sha256": digest(chan / name)}
+    channel = {k: kit[k] for k in ("format", "version", "minecraft", "forge", "keep", "downloads")}
+    channel |= {"files": files, "urls": urls, "launcher": {"version": lver, "programs": programs}}
+    (chan / "channel.json").write_text(json.dumps(channel, indent=1) + "\n", "utf-8")
     shutil.rmtree(work)
     if o.sources:
         print("Source code")
@@ -168,8 +222,18 @@ def main():
             for p in got:
                 z.writestr(entry(p.name, True), p.read_bytes())
     (o.out / "CONTENTS.txt").write_text("\n".join(said), "utf-8")
-    sums = "".join(f"{digest(p)}  {p.name}\n" for p in sorted(o.out.iterdir()) if p.name.startswith("FleshCraft-"))
+    sums = "".join(f"{digest(p)}  {p.name}\n" for p in sorted(o.out.iterdir()) if p.name.startswith("FleshCraft-") or p == jar)
     (o.out / "SHA256SUMS").write_text(sums, "utf-8")
+    (o.out / "NOTES.md").write_text(f"FleshCraft {o.version}, for Minecraft {pack['versions']['minecraft']} with Forge.\n\n"
+        "Players: download the file for your computer from the FleshCraft site and open it. Launchers that are already "
+        "installed update themselves when you press PLAY.\n\n"
+        f"Servers: put `{jar.name}` into the server's `mods` folder, in place of the older FleshCraft jar.\n\n"
+        "`FleshCraft-Sources.zip` holds the source code that the licenses of the parts inside ask for. "
+        "`SHA256SUMS` has the checksums. The `pack.*`, `licenses.*`, `launcher-*` and `channel.json` files are for the "
+        "launcher's updates.\n", "utf-8")
+    (o.out / "PUBLISH.sh").write_text(PUBLISH.format(version=o.version, tag=tag, repo=REPO, jar=jar.name,
+                                                     sources="FleshCraft-Sources.zip " if o.sources else ""), "utf-8")
+    (o.out / "PUBLISH.sh").chmod(0o755)
     if not o.no_website:
         body = json.dumps({"version": o.version, "minecraft": pack["versions"]["minecraft"], "downloads": config}, indent=2)
         (o.website / "config.js").write_text("// The only place with the version, the addresses, the sizes and the checksums of the downloads.\n"
