@@ -15,16 +15,18 @@ let ctx = null, way, bed, lean; // the audio context, there only while Sound is 
 let sounds = null, loading = null; // name -> its versions, decoded
 let known = null;               // the switches in Options, as the launcher last told them
 let asleep = false, humming = false, over = false; // no hum yet; it is there; no sound at all any more
+let round = [];                // the hum's two players
 let nap = 0, keyed = -1e9, spot = '', touched = 0, crowd = 0, eager = false;
 const last = {};
 
 // ---- what the page calls --------------------------------------------------------------------------------------------
 // hear gets the launcher's state each time it comes in. "Start right away" is already starting the game when the window
-// opens: then there is no hum, unless the player comes back.
+// opens: then there is no hum, unless the player comes back. It also comes back when the game did not start after all.
 export function hear(s, calm) {
   const first = !known, was = known?.sound, busy = s.phase === 'launching' || s.phase === 'playing';
   known = { auto: s.auto, motion: !calm, sound: s.sound };
   if (first) asleep = busy; else if (asleep && !busy) { asleep = false; hum(2.5); }
+  if (s.alone && !asleep) { asleep = true; rest(0.9); } // the game's own window comes any moment, and it doesn't hum
   if (over || s.sound === was) return;
   if (s.sound) begin(first ? 2.5 : 1.2, !first); else end(0.12);
 }
@@ -68,9 +70,13 @@ function hum(soft) {
   if (!ctx || !sounds || asleep || humming) return;
   humming = true;
   const player = (at) => { const p = new AudioBufferSourceNode(ctx, { buffer: sounds.hum[0], loop: true, loopStart: SPARE, loopEnd: SPARE + ROUND }); p.start(0, SPARE + at); return p; };
-  const sides = new ChannelMergerNode(ctx, { numberOfInputs: 2 }), far = player(ROUND / 2);
+  const sides = new ChannelMergerNode(ctx, { numberOfInputs: 2 }), far = player(ROUND / 2), near = player(0); round = [near, far];
   far.connect(new GainNode(ctx, { gain: 0.3 })).connect(sides, 0, 0); far.connect(new GainNode(ctx, { gain: -0.3 })).connect(sides, 0, 1);
-  player(0).connect(bed); sides.connect(bed); fade(bed, 1, soft);
+  near.connect(bed); sides.connect(bed); fade(bed, 1, soft);
+}
+function rest(seconds) {
+  if (!ctx || !humming) return;
+  humming = false; fade(bed, 0, seconds); for (const p of round) p.stop(ctx.currentTime + seconds);
 }
 // fade goes from where the level is now, slowly near silence and faster near full, as an ear expects it.
 function fade({ gain, context }, to, seconds) {
