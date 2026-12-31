@@ -1,0 +1,60 @@
+/* --c is one cell of the dither grid. Every size below is a whole number of cells, so type, buttons and artwork always sit
+   on the same grid. --cols is the window's width in cells, --side the free cells left and right of the content, --land the
+   row where the blood from the letters lands. They come from app.js. There is no font here: every letter is drawn on the
+   grid by art/pixel.js. "tall" is the layout for phones and other upright windows. */
+:root { --c: 3px; --cols: 426; --rows: 240; --side: 0; --land: 130; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #070204; -webkit-text-size-adjust: 100%; scrollbar-color: #620a13 #070204; }
+body { min-height: 100vh; overflow-x: hidden; cursor: default; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+canvas { display: block; image-rendering: pixelated; }
+#scene, #veil { position: fixed; left: 0; top: 0; }
+#veil { z-index: 9; pointer-events: none; }
+[hidden] { display: none !important; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+#app { position: relative; width: calc(var(--c) * var(--cols)); }
+.screen { display: none; position: relative; min-height: calc(var(--c) * var(--rows)); padding: calc(var(--c) * 16) calc(var(--c) * 14) calc(var(--c) * 14); pointer-events: none; }
+.screen.on { display: block; }
+.screen.live a, .screen.live button { pointer-events: auto; }
+[data-px=slab] { margin-left: calc(var(--c) * -6); }
+a, button { flex: none; appearance: none; background: none; border: 0; display: block; position: relative; outline: none; color: transparent; text-decoration: none; font-size: 0; cursor: pointer; touch-action: manipulation; }
+.pair { display: flex; gap: calc(var(--c) * 5); margin-top: calc(var(--c) * 7); }
+.pair.tight { margin-top: calc(var(--c) * 3); }
+
+.fed { position: absolute; left: calc(var(--c) * 14); top: calc(var(--c) * var(--land)); width: calc(var(--c) * 179); }
+#which { margin-top: calc(var(--c) * 4); }
+#home nav { position: absolute; top: calc(var(--c) * 10); right: calc(var(--c) * 14); display: flex; gap: calc(var(--c) * 5); }
+.foot { position: absolute; left: calc(var(--c) * 14); right: calc(var(--c) * 14); bottom: calc(var(--c) * 7); display: flex; justify-content: space-between; align-items: flex-end; }
+
+#steps .words { position: absolute; left: calc(var(--c) * 14); top: calc(var(--c) * 20); }
+#steps h1 { margin: calc(var(--c) * 3) 0 calc(var(--c) * 5); }
+#steps .acts { position: absolute; left: calc(var(--c) * 14); bottom: calc(var(--c) * 14); }
+#step-picture { position: absolute; right: calc(var(--c) * 18); bottom: calc(var(--c) * 16); }
+
+/* a low window: the same things, closer together */
+.short:not(.tall) #home .pair { margin-top: calc(var(--c) * 3); }
+.short:not(.tall) .foot { bottom: calc(var(--c) * 4); }
+
+.long h1 + p { margin-top: calc(var(--c) * 6); }
+.part { position: relative; margin-top: calc(var(--c) * 26); width: calc(var(--c) * 179); }
+.part h2 + p, .part p + p { margin-top: calc(var(--c) * 4); }
+.step { min-height: calc(var(--c) * 104); }
+.step > [data-picture] { position: absolute; left: calc(var(--c) * 205); top: 0; }
+.rows { margin-top: calc(var(--c) * 4); }
+.long > .pair:last-child { margin-top: calc(var(--c) * 22); }
+
+.tall .screen { padding-left: calc(var(--c) * (var(--side) + 14)); padding-right: 0; }
+.tall .fed, .tall .foot { left: calc(var(--c) * (var(--side) + 14)); right: auto; }
+.tall #home nav { top: auto; right: auto; left: calc(var(--c) * (var(--side) + 14)); bottom: calc(var(--c) * 84); }
+.tall .foot { display: block; bottom: calc(var(--c) * 12); }
+.tall .foot .notice { margin-top: calc(var(--c) * 5); }
+.tall #steps .room { height: calc(var(--c) * 82); }
+.tall #steps .words, .tall #steps .acts, .tall #step-picture { position: static; }
+.tall #steps .words { margin-top: calc(var(--c) * 14); }
+.tall #step-picture, .tall .step > [data-picture] { margin-left: calc(var(--c) * -6); }
+.tall #steps .acts { margin-top: calc(var(--c) * 12); }
+.tall .long { padding-top: calc(var(--c) * 110); }
+.tall .step { min-height: 0; }
+.tall .step > [data-picture] { position: static; margin-top: calc(var(--c) * 10); }
+
+@media (forced-colors: active) { a, button { border: 1px solid; } }
