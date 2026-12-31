@@ -10,13 +10,14 @@ Look at it on your computer with `python3 -m http.server 8000` in this folder, t
 | --- | --- |
 | `config.js` | **the only place** with the version, download addresses, sizes and checksums |
 | `guide.js` | the install steps, the help and the credits |
+| `changelog.js` | what changed in each version, newest first. For a new version, add its entry at the top |
 | `app.js` | the four screens: home, steps, guide, credits |
 | `picture.js` | the small pictures in the steps |
 | `licenses.txt` | whose work is in the downloads, and where its source code is |
 | `art/` | the launcher's own drawing code and letters, unchanged copies of `launcher/assets/ui` |
 
 Addresses: `#mac-3` is the third step on a Mac, `#guide-mac` the Mac guide on one page (also `windows` and `linux`), and
-`#credits` the credits.
+`#changelog` the changelog and `#credits` the credits.
 
 ## New version
 
