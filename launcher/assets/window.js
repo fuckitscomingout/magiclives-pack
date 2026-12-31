@@ -30,6 +30,13 @@ function run(argv) {
   try { view.setValueForKey(no, 'drawsBackground'); } catch (e) {} // no white flash before the first picture
   view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url)));
   view.autoresizingMask = 18; // width and height follow the window
+  // the page passes on where this window is, so the game's first window can open in the same place. Counted from the top of the main screen
+  const tell = () => { try {
+    const r = win.contentRectForFrameRect(win.frame), top = $.NSScreen.screens.objectAtIndex(0).frame.size.height, big = win.isZoomed || (win.styleMask & 16384) !== 0;
+    view.evaluateJavaScriptCompletionHandler(`window.place = [${r.origin.x}, ${top - r.origin.y - r.size.height}, ${r.size.width}, ${r.size.height}, ${big ? 1 : 0}]`, null);
+  } catch (e) {} };
+  ObjC.registerSubclass({ name: 'FCTeller', methods: { 'tell:': { types: ['void', ['id']], implementation() { tell(); } } } });
+  $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(0.25, $.FCTeller.alloc.init, 'tell:', null, true);
   win.contentView = view; win.center; win.makeKeyAndOrderFront(null); win.makeFirstResponder(view);
   app.activateIgnoringOtherApps(true);
   app.run;

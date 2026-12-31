@@ -25,7 +25,7 @@ game for one player.
 
 ## The downloads for players
 
-    tools/make-downloads.py --mod magiclives-1.0.0.jar --version 1.0.0 --sources
+    tools/make-downloads.py --mod magiclives-1.0.3.jar --window fleshcraft-window-1.0.3.jar --sources
 
 makes one file for each system in `dist/downloads`, with the launcher and everything it installs, and writes the version,
 addresses, sizes and checksums into `website/config.js`. It publishes nothing. `--help` explains the rest.
@@ -36,6 +36,9 @@ addresses, sizes and checksums into `website/config.js`. It publishes nothing. `
 | `FleshCraft-Mac.zip` | the app, with its files in `Contents/Resources/FleshCraft-Files` |
 | `FleshCraft-Linux.tar.gz` | a folder with the launcher, made like the one for Windows |
 | `FleshCraft-Sources.zip` | the source code that some licenses ask for. It belongs next to the others in the release |
+
+`--window` is the first window of the game, a small file that is built together with the mod from FleshCraft 1.0.3 on (see
+"From the launcher into the game" below). The tools refuse a mod that needs it when it is missing.
 
 `own.go` finds these files. The copy that the Desktop icon opens is the launcher alone, so the download can be deleted.
 Whose work is inside, and where its source code is, stands in `licenses/READ-ME.txt`. When a version of Prism, Java or a
@@ -126,6 +129,7 @@ For scripts and tests:
 | `engine.go` | unpack Prism and Java, write the game's settings |
 | `profile.go` | the offline profile (below) |
 | `launch.go` | start the game and follow the two logs for the loading bar |
+| `handoff.go` | the note for the game's own window, so that it goes on with the same picture (below) |
 | `ui.go` | hands the page to our own window on 127.0.0.1; every request needs a secret made at start |
 | `window_*.go` | the window: WebView2 on Windows, WKWebView on macOS, a browser app window on Linux |
 | `message.go` | a message that has to work without the page, as one picture in the same look |
@@ -147,6 +151,14 @@ Whether somebody owns Minecraft is decided by Microsoft and Prism alone. Without
 Its big folders are links to the ones the game already has: nothing is stored twice and the worlds are the same. It
 knows the player's name but holds no account keys. **Never delete it with `os.RemoveAll`:** the links lead to the
 player's worlds.
+
+**From the launcher into the game** (`handoff.go`): `fleshcraft-window-….jar` in the game's `mods` folder replaces Forge's red
+loading window. It draws the same throat and letters as the page. While the game starts, the page tells several times a
+second where its window is and where everything in the picture is (`look` in `app.js`), and the launcher writes that into
+`fleshcraft-handoff.txt` in the game folder. The game's window opens in that place, with that picture, and the launcher closes
+450 ms later. From there on the game shows its own progress, so the launcher's bar only goes to 18% (50% on the first
+start). Without that file, or if Forge's window opens after all, everything is as before: the light opens and the page
+dissolves. The note also says whether Motion is calm, for the picture when the game closes.
 
 **The page** is `assets/ui`. Everything you see is drawn in square cells about 3 screen pixels wide:
 

@@ -10,7 +10,7 @@ import { grid, page, glow, INK, TYPE, measureGrid, smooth, PixelText, PixelButto
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const token = new URLSearchParams(location.search).get('t') || '';
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => (state?.motion ? state.motion === 'calm' : lessMotion.matches);
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const screen_ = window.screen, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
 // ---- where the eye is and how it feels on every screen. x, y and size are fractions of the window -------------------
@@ -58,8 +58,17 @@ async function send(name, value = '') {
   } catch { return { error: 'The launcher program stopped answering.' }; }
 }
 async function poll() {
-  try { const r = await fetch('state', { cache: 'no-store', headers: { 'X-FleshCraft': token } }); if (r.ok) take(await r.json()); } catch { /* the program is closing */ }
+  try { const r = await fetch('state' + look(), { cache: 'no-store', headers: { 'X-FleshCraft': token } }); if (r.ok) take(await r.json()); } catch { /* the program is closing */ }
   setTimeout(poll, state && ['working', 'launching'].includes(state.phase) ? 120 : 350);
+}
+
+// look is this picture in numbers, while the game starts. The game's own window goes on from them (see handoff.go).
+function look() {
+  if (state?.phase !== 'launching' || !state.goesOn || screen !== 'launching' || turning) return '';
+  const v = scene.v, d = devicePixelRatio, side = Math.max(0, (outerWidth - innerWidth) / 2);
+  const [x, y, width, height, maximized] = window.place || [(screenX + side) * d, (screenY + outerHeight - innerHeight - side) * d, innerWidth * d, innerHeight * d, outerWidth >= screen_.availWidth && outerHeight >= screen_.availHeight];
+  return '?look=' + encodeURIComponent(JSON.stringify({ when: Date.now(), calm: +calm(), x, y, width, height, maximized: +maximized, clock, heart: feel.heart, travel: v.travel, end: v.end,
+    progress: feel.progress, blood: v.wordBlood, vein: part('#launching-vein').k, lampX: v.lx, lampY: v.ly, lamp: v.lamp }));
 }
 
 const GB = (mb) => Math.round(mb / 1024);
@@ -88,10 +97,11 @@ function take(s) {
     text('#working-big', `${Math.floor(j.percent || 0)}%`); text('#working-status', j.status || ''); text('#working-detail', j.detail || '');
     part('#working-vein').want = bloodWant = (j.percent || 0) / 100; feel.progress = bloodWant;
   } else if (s.phase === 'launching' || s.phase === 'playing') {
-    text('#launching-status', j.status || 'Waking it up'); text('#launching-ask', j.ask || ''); text('#launching-detail', j.detail || '');
+    text('#launching-status', j.status || 'Waking it up'); text('#launching-ask', j.ask || ''); text('#launching-detail', s.alone ? '' : j.detail || '');
     if (feel.step !== j.percent) { feel.step = j.percent; feel.since = clock; } // between two real steps it creeps on a little, so a long step does not look stuck
-    feel.progress = Math.min(1, (j.percent || 0) / 100 + (j.percent < 100 ? 0.07 * (1 - Math.exp((feel.since - clock) / 6)) : 0));
+    feel.progress = Math.min(1, (j.percent || 0) / 100 + (j.percent < 100 ? 0.07 * s.share * (1 - Math.exp((feel.since - clock) / 6)) : 0));
     part('#launching-vein').want = bloodWant = feel.progress; $('#launching-stop').hidden = s.phase !== 'playing' && !s.canStop;
+    $('#launching-stop').disabled = s.alone; if (s.alone && screen === 'launching') part('#launching-stop').appear(0); // Escape still stops it
   } else bloodWant = 0;
   text('#error-text', s.error || ''); text('#error-t', s.errorTitle || 'It would not start');
   place(); follow(first);
@@ -150,6 +160,7 @@ async function show(name, how = 'blink') {
 }
 async function finish() {
   if (leaving) return; leaving = true;
+  if (state.goesOn) { await wait(400); await send('quit'); window.close(); return; } // the game's window stands in front of this one and shows the same
   feel.flood = 1; parts.get(screen)?.forEach((p) => p.appear(0)); await wait(900);
   if (veil) await Promise.race([play(420, (k) => cover('dissolve', k)), wait(1000)]); // behind the game's window nothing is drawn any more
   await send('quit'); window.close(); // a browser that serves as our window stays open when the launcher ends

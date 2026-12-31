@@ -60,6 +60,9 @@ type launcher struct {
 	note     string
 	looked   time.Time
 	stop     chan struct{}
+	goesOn   bool    // the game's own first window goes on with our picture (see handoff.go)
+	alone    bool    // the game itself is running: the page shows nothing any more that this window won't have
+	share    float64 // how much of the way ours is, 1 without such a window
 	lines    []string
 	logFile  *os.File
 	echo     bool
@@ -71,7 +74,7 @@ type launcher struct {
 }
 
 func newLauncher() *launcher {
-	l := &launcher{lay: getLayout(), phase: "idle", totalRAM: totalRAMMB()}
+	l := &launcher{lay: getLayout(), phase: "idle", share: 1, totalRAM: totalRAMMB()}
 	if b, err := os.ReadFile(l.settingsFile()); err != nil || json.Unmarshal(b, &l.set) != nil {
 		l.set = settings{MemoryMB: memoryOf(readText(filepath.Join(l.lay.Inst, "instance.cfg")), l.totalRAM)}
 	}
@@ -161,7 +164,7 @@ func (l *launcher) json() []byte {
 	b, _ := json.Marshal(map[string]any{
 		"version": launcherVersion, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
 		"installed": l.ready, "update": l.update, "needs": l.needs, "first": l.first, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion,
-		"canStop": l.stop != nil, "note": l.note,
+		"canStop": l.stop != nil, "note": l.note, "goesOn": l.goesOn, "alone": l.goesOn && l.alone, "share": l.share,
 		"ram": map[string]int{"total": l.totalRAM, "auto": autoRAM(l.totalRAM), "chosen": l.set.MemoryMB},
 	})
 	return b

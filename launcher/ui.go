@@ -105,6 +105,9 @@ func (u *ui) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Type", "application/json")
 	if name == "state" {
 		u.asked.Store(time.Now().UnixMilli())
+		if look := r.URL.Query().Get("look"); look != "" {
+			u.l.leaveNote(look)
+		}
 		w.Write(u.l.json())
 		return
 	}
@@ -217,7 +220,14 @@ func runGUI(l *launcher) {
 		return
 	}
 	l.onPlaying = func() {
-		time.Sleep(6 * time.Second) // the page says goodbye by itself after about two seconds; this is for when it cannot
+		l.mu.Lock()
+		onward := l.goesOn
+		l.mu.Unlock()
+		if onward {
+			time.Sleep(goodbye)
+		} else {
+			time.Sleep(6 * time.Second) // the page says goodbye by itself after about two seconds; this is for when it cannot
+		}
 		u.close()
 	}
 	l.onRestart = u.close

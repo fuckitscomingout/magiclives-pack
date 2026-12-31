@@ -35,3 +35,6 @@ func openWindow(u *ui) {
 	go u.watch()
 	<-u.quit
 }
+
+// windowPlace: here the page knows where the window is (app.js).
+func windowPlace() []float64 { return nil }
