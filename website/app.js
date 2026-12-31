@@ -76,9 +76,13 @@ function build() {
   for (const { version, date, about, groups } of changelog) {
     const box = add(l, 'section', { class: 'part' });
     add(box, 'h2', { 'data-px': 'title' }, version); add(box, 'p', { 'data-px': 'small', 'data-ink': 'dim' }, date); add(box, 'p', { 'data-px': 'text' }, about);
-    for (const [group, changes] of groups) {
+    for (const [group, changes, intro] of groups) {
       add(box, 'h3', { 'data-px': 'small', 'data-ink': 'dim', class: 'group' }, group.toUpperCase());
-      for (const [name, words] of changes) { add(box, 'p', { 'data-px': 'text', class: 'change' }, name); add(box, 'p', { 'data-px': 'small', 'data-ink': 'dim' }, words); }
+      if (intro) add(box, 'p', { 'data-px': 'text', class: 'change' }, intro);
+      for (const [name, words] of changes) {
+        if (!words) { add(box, 'p', { 'data-px': 'small', class: 'change' }, name); continue; }
+        add(box, 'p', { 'data-px': 'text', class: 'change' }, name); add(box, 'p', { 'data-px': 'small', 'data-ink': 'dim' }, words);
+      }
     }
   }
   add(add(l, 'div', { class: 'pair' }), 'a', { 'data-px': 'box', href: '#' }, '\u2190 Back');
