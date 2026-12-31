@@ -15,3 +15,11 @@ func TestBrowserWindowIsOfflineWithoutAWarning(t *testing.T) {
 		}
 	}
 }
+
+// The hum begins with the window only because the engine is told that it may.
+func TestTheHumNeedsNoClick(t *testing.T) {
+	const flag = "--autoplay-policy=no-user-gesture-required"
+	if !slices.Contains(engineFlags, flag) || !slices.Contains(browserFlags, flag) {
+		t.Errorf("no %s", flag)
+	}
+}

@@ -135,8 +135,12 @@ func windowProc(hwnd, msg, w, l uintptr) uintptr {
 			f()
 		}
 		return 0
-	case wmClose:
-		call(user32, "DestroyWindow", hwnd)
+	case wmClose: // gone at once, but the page hears that nobody sees it any more and has a moment to let its hum fade
+		call(user32, "ShowWindow", hwnd, 0)
+		if win.view != nil && win.view.GetController() != nil {
+			win.view.Hide()
+		}
+		time.AfterFunc(350*time.Millisecond, func() { onWindow(func() { call(user32, "DestroyWindow", hwnd) }) })
 		return 0
 	case wmDestroy:
 		call(user32, "PostQuitMessage", 0)

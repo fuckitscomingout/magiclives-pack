@@ -11,7 +11,10 @@ function run(argv) {
   first.submenu = menu; bar.addItem(first); app.mainMenu = bar;
   try { const img = $.NSImage.alloc.initWithContentsOfFile(icon); if (img) app.applicationIconImage = img; } catch (e) {}
   ObjC.registerSubclass({ name: 'FCWinDelegate', protocols: ['NSWindowDelegate'],
-    methods: { 'windowWillClose:': { types: ['void', ['id']], implementation() { $.NSApp.terminate(null); } } } });
+    methods: { 'windowWillClose:': { types: ['void', ['id']], implementation() {
+      try { win.orderOut(null); $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.35)); } catch (e) {} // gone at once, but the page has a moment to let its hum fade
+      $.NSApp.terminate(null);
+    } } } });
   try { const f = $.NSScreen.mainScreen.visibleFrame; w = Math.min(w, Math.floor(f.size.width * 0.94)); h = Math.min(h, Math.floor(f.size.height - 28)); } catch (e) {}
   const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, w, h), 1 | 2 | 4 | 8, 2, false); // titled, closable, miniaturizable, resizable
   win.contentMinSize = $.NSMakeSize(Math.min(760, w), Math.min(520, h));
@@ -24,6 +27,7 @@ function run(argv) {
   const cfg = $.WKWebViewConfiguration.alloc.init;
   try { cfg.websiteDataStore = $.WKWebsiteDataStore.nonPersistentDataStore; } catch (e) {}
   try { cfg.preferences.setValueForKey(no, 'fraudulentWebsiteWarningEnabled'); } catch (e) {} // that check would ask a list on the internet
+  try { cfg.mediaTypesRequiringUserActionForPlayback = 0; } catch (e) {} // the hum begins with the window, not with the first click
   ObjC.registerSubclass({ name: 'FCWebView', superclass: 'WKWebView', // a click counts even when another window was in front
     methods: { 'acceptsFirstMouse:': { types: ['bool', ['id']], implementation() { return true; } } } });
   const view = $.FCWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0, 0, w, h), cfg);
