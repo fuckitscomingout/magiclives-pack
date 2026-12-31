@@ -24,7 +24,7 @@ and the version, addresses, sizes and checksums into website/config.js (--websit
 
 This tool does not publish anything.
 """
-import argparse, gzip, hashlib, io, json, re, shutil, subprocess, sys, tarfile, tomllib, urllib.parse, urllib.request, zipfile
+import argparse, gzip, hashlib, io, json, re, shutil, subprocess, sys, tarfile, tomllib, urllib.request, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -113,10 +113,10 @@ PUBLISH = """#!/bin/bash
 # with the GitHub CLI signed in to an account that may write to {repo}.
 set -euo pipefail
 cd "$(dirname "$0")"
-gh release create {tag} -R {repo} --latest=false --title "FleshCraft {version}" --notes-file NOTES.md \\
+gh release create {tag} -R {repo} --target {commit} --latest=false --title "FleshCraft {version}" --notes-file NOTES.md \\
   FleshCraft-Windows.exe FleshCraft-Mac.zip FleshCraft-Linux.tar.gz {sources}{jar} SHA256SUMS channel/*
 gh release view fleshcraft-channel -R {repo} >/dev/null 2>&1 || \\
-  gh release create fleshcraft-channel -R {repo} --prerelease --latest=false --title "FleshCraft updates" \\
+  gh release create fleshcraft-channel -R {repo} --target {commit} --prerelease --latest=false --title "FleshCraft updates" \\
     --notes "The launcher reads channel.json here to find the current FleshCraft. Nothing to download by hand."
 gh release upload fleshcraft-channel -R {repo} channel/channel.json --clobber
 echo "FleshCraft {version} is published. Launchers pick it up at their next PLAY."
@@ -191,7 +191,7 @@ def main():
         said.append(f"{file.name}  {size:,} bytes\n  sha256 {sha}\n  the launcher, and:")
         said += [f"    {f['sha256']}  {f['size']:>12,}  {f['path']}" for f in json.loads((kits[system] / "fleshcraft-files.json").read_text("utf-8"))["files"]] + [""]
     base = f"https://github.com/{REPO}/releases/download/{tag}/"
-    chan, jar = o.out / "channel", o.out / f"magiclives-{o.version}+{pack['versions']['minecraft']}-forge.jar"
+    chan, jar = o.out / "channel", o.out / f"magiclives-{o.version}.jar"
     chan.mkdir()
     shutil.copyfile(o.mod, jar)
     kit = json.loads((kits["linux"] / "fleshcraft-files.json").read_text("utf-8"))
@@ -202,7 +202,7 @@ def main():
         else:
             name = re.sub(r"[^A-Za-z0-9._-]", ".", f["path"])
             shutil.copyfile(kits["linux"] / f["path"], chan / name)
-        urls[f["path"]] = base + urllib.parse.quote(name)
+        urls[f["path"]] = base + name
     lver = re.search(r'launcherVersion *= *"([\d.]+)"', (LAUNCHER / "main.go").read_text("utf-8"))[1]
     programs = {}
     for key, name, src in (("windows-amd64", "launcher-windows-amd64.exe", dist / "FleshCraft-Launcher.exe"),
@@ -231,7 +231,15 @@ def main():
         "`FleshCraft-Sources.zip` holds the source code that the licenses of the parts inside ask for. "
         "`SHA256SUMS` has the checksums. The `pack.*`, `licenses.*`, `launcher-*` and `channel.json` files are for the "
         "launcher's updates.\n", "utf-8")
-    (o.out / "PUBLISH.sh").write_text(PUBLISH.format(version=o.version, tag=tag, repo=REPO, jar=jar.name,
+    # GitHub rewrites other characters in the names of release files, and a release cannot hold two files of one name
+    names = [p.name for p in o.out.iterdir() if p.is_file() and p.name.startswith(("FleshCraft-", "SHA256SUMS")) or p == jar] + [p.name for p in chan.iterdir()]
+    for n in names:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", n):
+            sys.exit(f"{n} is not a name GitHub keeps as it is")
+    if len(set(names)) != len(names):
+        sys.exit("two release files would have the same name")
+    commit = subprocess.run(["git", "-C", PACK, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    (o.out / "PUBLISH.sh").write_text(PUBLISH.format(version=o.version, tag=tag, repo=REPO, jar=jar.name, commit=commit,
                                                      sources="FleshCraft-Sources.zip " if o.sources else ""), "utf-8")
     (o.out / "PUBLISH.sh").chmod(0o755)
     if not o.no_website:

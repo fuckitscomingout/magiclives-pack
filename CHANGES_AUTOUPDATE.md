@@ -86,8 +86,8 @@ The site is then at https://fuckitscomingout.github.io/magiclives-pack/.
 
 ### The server
 
-Put the same jar into the server's `mods` folder and remove the older FleshCraft jar. It is in the release under its
-real name, for example `magiclives-1.0.0+1.20.1-forge.jar`, and its SHA-256 is in `SHA256SUMS`. Publish to players and
+Put the same jar into the server's `mods` folder and remove the older FleshCraft jar. In the release it is called
+`magiclives-1.0.0.jar` (a plain name, which GitHub keeps as it is), and its SHA-256 is in `SHA256SUMS`. Publish to players and
 update the server at the same time, because a player whose jar differs from the server's may be refused.
 
 ## How it was tested
