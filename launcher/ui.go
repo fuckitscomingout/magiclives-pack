@@ -29,7 +29,7 @@ const rules = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 
 
 // kinds is spelled out because some Windows computers have wrong file types in their registry.
 var kinds = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-	".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"}
+	".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".flac": "audio/flac"}
 
 type ui struct {
 	l     *launcher
@@ -162,6 +162,8 @@ func (u *ui) do(job, v string) error {
 			return fmt.Errorf("not a kind of motion: %q", v)
 		}
 		l.change(func(s *settings) { s.Motion = v })
+	case "sound":
+		l.change(func(s *settings) { s.SoundOff = !s.SoundOff })
 	case "folder":
 		return openFolder(l.lay.MC)
 	case "icon":

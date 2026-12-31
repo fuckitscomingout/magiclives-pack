@@ -17,6 +17,7 @@ type settings struct {
 	MemoryMB  int    `json:"memoryMB"`  // 0 means automatic
 	RightAway bool   `json:"rightAway"` // start the game as soon as the launcher opens
 	Motion    string `json:"motion"`    // "full" or "calm"; empty follows the computer's own setting
+	SoundOff  bool   `json:"soundOff"`  // the wrong way round, so that a file from before there was sound means on
 	KitPath   string `json:"kitPath"`   // where the FleshCraft files were last found
 	WigoClear bool   `json:"wigoClear"` // clearPanels has been here
 	Icon      string `json:"icon"`      // the Desktop icon that was made last, on a Mac
@@ -163,7 +164,7 @@ func (l *launcher) json() []byte {
 	}
 	b, _ := json.Marshal(map[string]any{
 		"version": launcherVersion, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
-		"installed": l.ready, "update": l.update, "needs": l.needs, "first": l.first, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion,
+		"installed": l.ready, "update": l.update, "needs": l.needs, "first": l.first, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion, "sound": !l.set.SoundOff,
 		"canStop": l.stop != nil, "note": l.note, "goesOn": l.goesOn, "alone": l.goesOn && l.alone, "share": l.share,
 		"ram": map[string]int{"total": l.totalRAM, "auto": autoRAM(l.totalRAM), "chosen": l.set.MemoryMB},
 	})

@@ -201,7 +201,7 @@ func TestSentencesFit(t *testing.T) {
 	for _, m := range hints {
 		fits(small, m[1], 360-28, 2)
 	}
-	if len(hints) != 7 {
+	if len(hints) != 8 {
 		t.Errorf("found %d hints", len(hints))
 	}
 	for _, m := range regexp.MustCompile(`data-px="small"[^>]*>([^<]+)</p>(<p [^>]*class="version")?`).FindAllStringSubmatch(all["assets/ui/index.html"], -1) {

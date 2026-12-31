@@ -19,7 +19,7 @@ game for one player.
 | Home | PLAY, Memory, Options |
 | Install | installs from the files in the download. A newer download that is opened later offers itself here as an update |
 | Memory | Automatic, 3, 4, 6 or 8 GB |
-| Options | start right away, full or calm motion, repair or update from files, open the game folder, Desktop icon, account, copy details |
+| Options | start right away, full or calm motion, sound on or off, repair or update from files, open the game folder, Desktop icon, account, copy details |
 | Sign in | opens Prism for the player's Microsoft account, only when there is none yet |
 | Loading | the real start of the game, read from Prism's log and the game's log, with a Stop button |
 
@@ -173,6 +173,11 @@ dissolves. The note also says whether Motion is calm, for the picture when the g
   New Century Schoolbook Bold for sentences and Times Bold for small print. A letter that is not in the table, in a
   folder's name for example, is cut to dots when it is needed (`letterOf` in `pixel.js`).
 - `plain.js` is the still version for a computer without WebGL2.
+- `sound.js` is everything you hear: a low hum under all of it, and a small wet answer to what is touched and pressed. It
+  watches the buttons itself, so a new button needs nothing for it. `tools/make-sounds.py` makes the files in `sounds`,
+  each as loud as it is played. Sound can be off (Options). It is silent while nobody sees the window, and when "Start
+  right away" starts the game. The hum begins with the window, not with the first click, because of `mayHum` in
+  `nonetwork.go` (WebView2, Edge, Chrome) and a line in `window.js` (WKWebView).
 - `keys.js` keeps a browser that serves as the window from opening its own search, print window, zoom, tabs and menus.
 - Motion can be full or calm (Options). Calm holds the eye and the blood still and fades from screen to screen. Until the
   player chooses, it follows the system: calm when "Show animations in Windows" is off or "Reduce motion" is on on a Mac.
@@ -188,6 +193,8 @@ CRAFT moves over them too (`glow`).
 - No smooth text. The browser and the system would each draw letters in their own smooth way, so neither gets to write
   anything: no fonts, no tooltips, no message boxes. `text_test.go` fails when one appears, or when a sentence is too long
   for its place. Only the title bar and the window for choosing a file belong to the system.
+- No sound without a line in `sounds/licenses.txt` and `licenses/Launcher.txt` about where it comes from, and none of
+  Minecraft's own.
 - Keep shaders cheap: a computer without a graphics card works through every branch for every cell.
 - The pack's own `README.md`, `MAC-GUIDE.md` and `README-hosting.txt` are part of the live pack. This folder is not
   (`.packwizignore`).
