@@ -41,6 +41,8 @@ a, button { flex: none; appearance: none; background: none; border: 0; display: 
 .step { min-height: calc(var(--c) * 104); }
 .step > [data-picture] { position: absolute; left: calc(var(--c) * 205); top: 0; }
 .rows { margin-top: calc(var(--c) * 4); }
+.part .group { margin-top: calc(var(--c) * 12); }
+.part .change { margin-top: calc(var(--c) * 8); }
 .long > .pair:last-child { margin-top: calc(var(--c) * 22); }
 
 .tall .screen { padding-left: calc(var(--c) * (var(--side) + 14)); padding-right: 0; }

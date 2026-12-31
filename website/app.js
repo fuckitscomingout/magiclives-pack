@@ -1,8 +1,9 @@
 // The site: one page with four screens on the grid of square cells that the launcher draws on too (art/). The address says
-// which screen is open: nothing for the home screen, #mac-3 for the third step on a Mac, #guide-mac, #credits.
+// which screen is open: nothing for the home screen, #mac-3 for the third step on a Mac, #guide-mac, #changelog, #credits.
 
 import { config } from './config.js';
 import { systems, credits } from './guide.js';
+import { changelog } from './changelog.js';
 import { Picture } from './picture.js';
 import { Scene, landings } from './art/scene.js';
 import { Veil } from './art/veil.js';
@@ -26,12 +27,14 @@ const WIDE = {
   steps: { x: 0.735, y: 0.25, r: 0.21, open: 0.95, pupil: 0.3, rage: 0.3 },
   guide: { x: 0.735, y: 0.30, r: 0.24, open: 0.9, pupil: 0.35, rage: 0.3, scrolls: 1 },
   credits: { x: 0.735, y: 0.46, r: 0.31, open: 0.6, pupil: 0.45, rage: 0.25 },
+  changelog: { x: 0.735, y: 0.30, r: 0.24, open: 0.8, pupil: 0.4, rage: 0.3, scrolls: 1 },
 };
 const TALL = {
   home: { x: 0.5, y: 0.21, r: 0.47, open: 1, pupil: 0.32, word: 1, rage: 0.35 },
   steps: { x: 0.5, y: 50, r: 0.36, open: 0.95, pupil: 0.3, rage: 0.3, scrolls: 1 },
   guide: { x: 0.5, y: 58, r: 0.44, open: 0.9, pupil: 0.35, rage: 0.3, scrolls: 1 },
   credits: { x: 0.5, y: 58, r: 0.44, open: 0.6, pupil: 0.45, rage: 0.25, scrolls: 1 },
+  changelog: { x: 0.5, y: 58, r: 0.44, open: 0.8, pupil: 0.4, rage: 0.3, scrolls: 1 },
 };
 let tall = false;
 const view = () => (tall ? TALL : WIDE)[screen];
@@ -68,7 +71,18 @@ function build() {
     for (const [label, value, url] of links) add(rows, 'a', { 'data-px': 'row', 'data-value': value, href: url, target: '_blank', rel: 'noopener' }, label);
   }
   add(add(c, 'div', { class: 'pair' }), 'a', { 'data-px': 'box', href: '#' }, '\u2190 Back');
-  for (const name of ['home', 'steps', 'credits']) gather(name);
+  const l = $('#changelog');
+  add(l, 'h1', { 'data-px': 'title', id: 'changelog-title' }, 'Changelog');
+  for (const { version, date, about, groups } of changelog) {
+    const box = add(l, 'section', { class: 'part' });
+    add(box, 'h2', { 'data-px': 'title' }, version); add(box, 'p', { 'data-px': 'small', 'data-ink': 'dim' }, date); add(box, 'p', { 'data-px': 'text' }, about);
+    for (const [group, changes] of groups) {
+      add(box, 'h3', { 'data-px': 'small', 'data-ink': 'dim', class: 'group' }, group.toUpperCase());
+      for (const [name, words] of changes) { add(box, 'p', { 'data-px': 'text', class: 'change' }, name); add(box, 'p', { 'data-px': 'small', 'data-ink': 'dim' }, words); }
+    }
+  }
+  add(add(l, 'div', { class: 'pair' }), 'a', { 'data-px': 'box', href: '#' }, '\u2190 Back');
+  for (const name of ['home', 'steps', 'credits', 'changelog']) gather(name);
 }
 
 // the guide has every step of one system on one page, for reading or for keeping open next to the installation
@@ -121,14 +135,14 @@ function takeStep(s, n) {
 function read() {
   const [, s, n] = location.hash.match(/^#(windows|mac|linux)-(\d+)$/) || [], [, g] = location.hash.match(/^#guide-(windows|mac|linux)$/) || [];
   if (s) return { name: 'steps', s, n: clamp(+n, 1, systems[s].steps.length) };
-  return g ? { name: 'guide', s: g } : { name: location.hash === '#credits' ? 'credits' : 'home' };
+  return g ? { name: 'guide', s: g } : { name: ['#credits', '#changelog'].includes(location.hash) ? location.hash.slice(1) : 'home' };
 }
 // go opens an address without a real navigation, so a download that has just been started is not called off.
 function go(hash) { history.pushState(null, '', hash === '#' ? location.pathname + location.search : hash); route(); }
 let next = null;
 async function route(how = 'blink') {
   const to = read(), prepare = () => { if (to.name === 'steps') takeStep(to.s, to.n); else if (to.name === 'guide') { choose(to.s); writeGuide(to.s); } };
-  document.title = to.name === 'steps' ? `FleshCraft: install on ${systems[to.s].name}` : to.name === 'guide' ? `FleshCraft: ${systems[to.s].name} guide` : to.name === 'credits' ? 'FleshCraft: credits' : 'FleshCraft';
+  document.title = to.name === 'steps' ? `FleshCraft: install on ${systems[to.s].name}` : to.name === 'guide' ? `FleshCraft: ${systems[to.s].name} guide` : to.name === 'credits' ? 'FleshCraft: credits' : to.name === 'changelog' ? 'FleshCraft: changelog' : 'FleshCraft';
   if (turning) { next = how; return; }
   if (to.name === screen && (to.name !== 'guide' || to.s === guided)) return prepare(); // from step to step only the words and the picture change
   turning = true;
@@ -137,7 +151,7 @@ async function route(how = 'blink') {
   $('.screen.on')?.classList.remove('on'); page.clear(); gone.forEach((p) => p.forget());
   screen = to.name; $('#' + screen).classList.add('on', 'live'); prepare(); scrollTo(0, 0); settle(how === 'wake'); place();
   parts.get(screen).forEach((p, i) => { const mine = screen; setTimeout(() => { if (screen === mine) p.appear(1); }, (how === 'wake' ? 420 : 150) + Math.min(i, 8) * 55); });
-  if (how !== 'wake') $({ home: '#get', steps: '#next', guide: '#guide a', credits: '#credits .pair a' }[screen])?.focus({ preventScroll: true });
+  if (how !== 'wake') $({ home: '#get', steps: '#next', guide: '#guide a', credits: '#credits .pair a', changelog: '#changelog .pair a' }[screen])?.focus({ preventScroll: true });
   if (veil && how !== 'wake') {
     if (calm()) await run(300, (k) => cover('dissolve', 1 - k)); else { await wait(40); await run(300, (k) => cover('blink', (1 - k) ** 2 * (1 + 2 * k))); }
     veil.hide(); scene.see();
