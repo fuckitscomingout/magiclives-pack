@@ -55,6 +55,9 @@ You need the GitHub CLI (`gh`), signed in to an account that may write to this r
 Do the same three steps with the new jar. The release is then `fleshcraft-1.0.1`. Launchers pick it up at their next
 PLAY, and the server needs the same jar (below).
 
+From 1.0.3 on there are two jars. Add the second one with `--window path/to/fleshcraft-window-1.0.3.jar`: it is the
+window in which the game starts, and it is built together with the mod. Servers don't need it.
+
 ### A fix to the launcher alone
 
 Raise `launcherVersion` in `launcher/main.go`, commit, and run step 1 with the jar that is current, plus a tag of

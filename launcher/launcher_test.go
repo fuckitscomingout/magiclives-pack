@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -618,6 +619,87 @@ func TestPlay(t *testing.T) {
 	fakePrism(t, l, signsIn, `echo '[newest] ModLauncher running: args; got version 4.6' > $G; sleep 1`)
 	if err, _ := runPlay(t, l); err != nil || len(before) != 1 || slices.Contains(processes(l.lay), before[0]) {
 		t.Errorf("with an idle Prism open (%v): %v", before, err)
+	}
+}
+
+// TestGameGoesOn: from FleshCraft 1.0.3 on the game brings a window that goes on with the launcher's picture.
+func TestGameGoesOn(t *testing.T) {
+	l := home(t)
+	complete(t, l)
+	put(t, "jar", l.lay.MC, "mods", "fleshcraft-window-1.0.3.jar")
+	starts := `echo '[new] ModLauncher running: args' > $G; echo '[new] Loading ImmediateWindowProvider fmlearlywindow' >> $G; sleep .3; `
+	for _, c := range []struct {
+		name, game string
+		on         bool
+		most       float64
+	}{
+		{"its own window", `echo '[new] [main/INFO] [FleshCraft/Window/]: Trying GL version 4.6' >> $G; echo '[new] [main/INFO] [FleshCraft/Window/]: Requested GL version 4.6 got version 4.6' >> $G; sleep .3; echo '[new] [main/INFO] [FleshCraft/Window/]: The window is open after 300 ms' >> $G; sleep 1`, true, 18},
+		{"Forge's window after all", `echo '[new] [main/INFO] [FleshCraft/Window/]: Trying GL version 4.6' >> $G; sleep .3; echo '[new] [main/INFO] [EARLYDISPLAY/]: Requested GL version 4.6 got version 4.6' >> $G; sleep 1`, false, 18},
+		{"no early window at all", `sleep .3; echo '[new] Backend library: LWJGL version 3.3.1' >> $G; sleep 1`, false, 18},
+	} {
+		fakePrism(t, l, signsIn, starts+c.game)
+		err, seen := runPlay(t, l)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if l.goesOn != c.on || !l.alone || slices.Max(seen) > c.most+0.01 {
+			t.Errorf("%s: goes on %v, alone %v, progress %v", c.name, l.goesOn, l.alone, seen)
+		}
+		stopAll(l.lay)
+		os.Remove(gameLog(l.lay))
+	}
+	// an older game: nothing changes
+	os.Remove(filepath.Join(l.lay.MC, "mods", "fleshcraft-window-1.0.3.jar"))
+	fakePrism(t, l, signsIn, gameOpens)
+	if err, seen := runPlay(t, l); err != nil || l.goesOn || slices.Max(seen) < 60 { // the very last step may come too late to be seen here
+		t.Errorf("without that window: %v, goes on %v, progress %v", err, l.goesOn, seen)
+	}
+}
+
+// While the game loads, the page has no Stop button and no hum, because the game's own window has neither. When the game
+// doesn't come after all, both are back at once, also for the next try.
+func TestAStartThatFailsIsForgotten(t *testing.T) {
+	l := home(t)
+	for _, end := range []error{errStopped, errors.New("gone"), nil} {
+		l.start("play", "launching", func() error {
+			l.mu.Lock()
+			l.goesOn, l.alone = true, true
+			l.mu.Unlock()
+			return end
+		})
+		for i := 0; i < 500 && l.busy(); i++ {
+			time.Sleep(10 * time.Millisecond)
+		}
+		var page struct {
+			Phase string
+			Alone bool
+		}
+		if err := json.Unmarshal(l.json(), &page); err != nil || page.Alone != (end == nil) {
+			t.Errorf("a start that ends with %v: phase %s, alone %v, %v", end, page.Phase, page.Alone, err)
+		}
+	}
+}
+
+func TestHandoffNote(t *testing.T) {
+	l := home(t)
+	note := filepath.Join(l.lay.MC, noteName)
+	os.MkdirAll(l.lay.MC, 0o755)
+	look := `{"when":1798755412745,"calm":1,"x":-12,"y":30.5,"width":1180,"height":740,"maximized":0,"clock":12.5,"path":7}`
+	l.leaveNote(look)
+	l.phase, l.job.Status = "launching", "Loading the mods"
+	l.leaveNote(look)
+	if fileExists(note) {
+		t.Error("there is a note although no window waits for it")
+	}
+	l.goesOn = true
+	l.leaveNote("nonsense")
+	if fileExists(note) {
+		t.Error("nonsense was written down")
+	}
+	l.leaveNote(look)
+	want := "text=Loading the mods\nwhen=1798755412745.0000\ncalm=1.0000\nx=-12.0000\ny=30.5000\nwidth=1180.0000\nheight=740.0000\nmaximized=0.0000\nclock=12.5000\n"
+	if got := readText(note); got != want || fileExists(note+".new") {
+		t.Errorf("the note says\n%s\nwant\n%s", got, want)
 	}
 }
 

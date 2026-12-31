@@ -5,12 +5,13 @@ import './keys.js';
 import { Scene, landings } from './scene.js';
 import { Veil } from './veil.js';
 import { Plain } from './plain.js';
+import { hear, turn, hush } from './sound.js';
 import { grid, page, glow, INK, TYPE, measureGrid, smooth, PixelText, PixelButton, Vein } from './pixel.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const token = new URLSearchParams(location.search).get('t') || '';
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => (state?.motion ? state.motion === 'calm' : lessMotion.matches);
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const screen_ = window.screen, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
 // ---- where the eye is and how it feels on every screen. x, y and size are fractions of the window -------------------
@@ -42,7 +43,7 @@ function make(el) {
   const { px: kind, vein, ink, wide = kind === 'title' ? 188 : 179, most, rows } = el.dataset; let p;
   if (vein) p = new Vein(el, +vein);
   else if (TYPE[kind]) p = new PixelText(el, { type: kind, ink, wide: +wide, most: +most || undefined, rows: +rows, ...(el.id === 'working-big' && { blood: () => blood, quick: 0.09 }) });
-  else p = new PixelButton(el, { kind, type: kind === 'slab' ? 'play' : 'text', w: { slab: 179, row: 179 }[kind], h: { slab: 34, row: 17 }[kind], onPress: ring });
+  else p = new PixelButton(el, { kind, type: kind === 'slab' ? 'play' : 'text', w: { slab: 179, row: 179 }[kind], h: { slab: 34, row: 16 }[kind], onPress: ring });
   partOf.set(el, p); return p;
 }
 const part = (id) => partOf.get(typeof id === 'string' ? $(id) : id);
@@ -58,8 +59,17 @@ async function send(name, value = '') {
   } catch { return { error: 'The launcher program stopped answering.' }; }
 }
 async function poll() {
-  try { const r = await fetch('state', { cache: 'no-store', headers: { 'X-FleshCraft': token } }); if (r.ok) take(await r.json()); } catch { /* the program is closing */ }
+  try { const r = await fetch('state' + look(), { cache: 'no-store', headers: { 'X-FleshCraft': token } }); if (r.ok) take(await r.json()); } catch { /* the program is closing */ }
   setTimeout(poll, state && ['working', 'launching'].includes(state.phase) ? 120 : 350);
+}
+
+// look is this picture in numbers, while the game starts. The game's own window goes on from them (see handoff.go).
+function look() {
+  if (state?.phase !== 'launching' || !state.goesOn || screen !== 'launching' || turning) return '';
+  const v = scene.v, d = devicePixelRatio, side = Math.max(0, (outerWidth - innerWidth) / 2);
+  const [x, y, width, height, maximized] = window.place || [(screenX + side) * d, (screenY + outerHeight - innerHeight - side) * d, innerWidth * d, innerHeight * d, outerWidth >= screen_.availWidth && outerHeight >= screen_.availHeight];
+  return '?look=' + encodeURIComponent(JSON.stringify({ when: Date.now(), calm: +calm(), x, y, width, height, maximized: +maximized, clock, heart: feel.heart, travel: v.travel, end: v.end,
+    progress: feel.progress, blood: v.wordBlood, vein: part('#launching-vein').k, lampX: v.lx, lampY: v.ly, lamp: v.lamp }));
 }
 
 const GB = (mb) => Math.round(mb / 1024);
@@ -72,7 +82,7 @@ function take(s) {
   text('#memory-text', `How much of this computer's ${GB(s.ram.total)} GB Minecraft may use while it runs. Automatic is right for almost everyone.`);
   $$('#memory-chips button').forEach((b) => partOf.get(b).select(+b.dataset.mb === (auto ? 0 : s.ram.chosen)));
   feel.memory = clamp((GB(ram) - 2) / 6);
-  row('auto', s.auto ? 'On' : 'Off'); row('motion', calm() ? 'Calm' : 'Full'); row('choose', 'Choose'); row('folder', 'Open', !s.installed); row('icon', s.icon ? 'Done' : 'Add', !s.installed);
+  row('auto', s.auto ? 'On' : 'Off'); row('motion', calm() ? 'Calm' : 'Full'); row('sound', s.sound ? 'On' : 'Off'); row('choose', 'Choose'); row('folder', 'Open', !s.installed); row('icon', s.icon ? 'Done' : 'Add', !s.installed);
   row('signin', s.account || 'Sign in', !s.installed); row('copy', copied > performance.now() ? 'Copied' : 'Copy');
   const kit = s.kit;
   text('#setup-lead', s.update ? `FleshCraft ${kit.version} is new.` : kit ? 'Ready to install.' : s.locked ? 'The game files are locked.' : 'The game files are missing.');
@@ -88,13 +98,14 @@ function take(s) {
     text('#working-big', `${Math.floor(j.percent || 0)}%`); text('#working-status', j.status || ''); text('#working-detail', j.detail || '');
     part('#working-vein').want = bloodWant = (j.percent || 0) / 100; feel.progress = bloodWant;
   } else if (s.phase === 'launching' || s.phase === 'playing') {
-    text('#launching-status', j.status || 'Waking it up'); text('#launching-ask', j.ask || ''); text('#launching-detail', j.detail || '');
+    text('#launching-status', j.status || 'Waking it up'); text('#launching-ask', j.ask || ''); text('#launching-detail', s.alone ? '' : j.detail || '');
     if (feel.step !== j.percent) { feel.step = j.percent; feel.since = clock; } // between two real steps it creeps on a little, so a long step does not look stuck
-    feel.progress = Math.min(1, (j.percent || 0) / 100 + (j.percent < 100 ? 0.07 * (1 - Math.exp((feel.since - clock) / 6)) : 0));
+    feel.progress = Math.min(1, (j.percent || 0) / 100 + (j.percent < 100 ? 0.07 * s.share * (1 - Math.exp((feel.since - clock) / 6)) : 0));
     part('#launching-vein').want = bloodWant = feel.progress; $('#launching-stop').hidden = s.phase !== 'playing' && !s.canStop;
+    $('#launching-stop').disabled = s.alone; if (s.alone && screen === 'launching') part('#launching-stop').appear(0); // Escape still stops it
   } else bloodWant = 0;
   text('#error-text', s.error || ''); text('#error-t', s.errorTitle || 'It would not start');
-  place(); follow(first);
+  hear(s, calm()); place(); follow(first);
 }
 function row(name, value, off = false) { const b = $(`#options [data-do="${name}"]`); b.disabled = off; part(b).setValue(value); }
 function chips() {
@@ -124,7 +135,7 @@ async function show(name, how = 'blink') {
   if (turning) { next = [name, how]; return; }
   if (name === screen) return;
   turning = true;
-  const gone = parts.get(screen) || [], from = screen;
+  const gone = parts.get(screen) || [], from = screen; turn(from, name);
   $('.screen.live')?.classList.remove('live');
   gone.forEach((p) => p.appear(0));
   if (from === 'launching' && how === 'blink') how = 'swallow';
@@ -149,7 +160,8 @@ async function show(name, how = 'blink') {
   if (next) { const n = next; next = null; show(...n); }
 }
 async function finish() {
-  if (leaving) return; leaving = true;
+  if (leaving) return; leaving = true; hush(state.goesOn ? 0.35 : undefined);
+  if (state.goesOn) { await wait(400); await send('quit'); window.close(); return; } // the game's window stands in front of this one and shows the same
   feel.flood = 1; parts.get(screen)?.forEach((p) => p.appear(0)); await wait(900);
   if (veil) await Promise.race([play(420, (k) => cover('dissolve', k)), wait(1000)]); // behind the game's window nothing is drawn any more
   await send('quit'); window.close(); // a browser that serves as our window stays open when the launcher ends
@@ -243,6 +255,7 @@ function resize() {
   const rows = Math.floor(innerHeight / grid.c), foot = grid.short ? 18 : 22; land.gap = Math.round(clamp((rows - 172) * 0.55, 24, 44)); land.y = Math.round((rows - foot - 140 - land.gap) / 2) + 80 + land.gap;
   document.documentElement.style.setProperty('--land', land.y);
   for (const f of $$('.foot')) { const [a, b] = [...f.children].map((e) => partOf.get(e)); a.within(Math.floor(innerWidth / grid.c) - 28 - (b ? 68 : 0)); }
+  for (const b of $$('#options .rows button')) { part(b).tall = grid.short ? 15 : 16; part(b).fit(); }
   page.size(grid.w, grid.h); scene.page = page; scene.pageW = Math.min(grid.w, 200);
   for (const k of [scene, veil]) if (k) { k.canvas.style.width = grid.w * grid.c + 'px'; k.canvas.style.height = grid.h * grid.c + 'px'; k.resize(grid.w, grid.h); }
   if (screen) { const ink = scene.v.wordInk; settle(); scene.v.wordInk = ink; place(); parts.get(screen).forEach((p) => { p.dirty = true; p.idle = 0; }); }

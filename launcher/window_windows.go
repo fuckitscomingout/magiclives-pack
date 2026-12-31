@@ -135,14 +135,34 @@ func windowProc(hwnd, msg, w, l uintptr) uintptr {
 			f()
 		}
 		return 0
-	case wmClose:
-		call(user32, "DestroyWindow", hwnd)
+	case wmClose: // gone at once, but the page hears that nobody sees it any more and has a moment to let its hum fade
+		call(user32, "ShowWindow", hwnd, 0)
+		if win.view != nil && win.view.GetController() != nil {
+			win.view.Hide()
+		}
+		time.AfterFunc(350*time.Millisecond, func() { onWindow(func() { call(user32, "DestroyWindow", hwnd) }) })
 		return 0
 	case wmDestroy:
 		call(user32, "PostQuitMessage", 0)
 		return 0
 	}
 	return call(user32, "DefWindowProcW", hwnd, msg, w, l)
+}
+
+// windowPlace measures the inside of our window on the screen: x, y, width, height, and 1 if it is maximized. While it is
+// asked for this, the game is about to open its own window, and Windows only lets that come to the front if the program in
+// front says so.
+func windowPlace() []float64 {
+	if win.hwnd == 0 {
+		return nil
+	}
+	call(user32, "AllowSetForegroundWindow", 0xFFFFFFFF)
+	var in rect
+	var at point
+	if call(user32, "GetClientRect", win.hwnd, uintptr(unsafe.Pointer(&in))) == 0 || call(user32, "ClientToScreen", win.hwnd, uintptr(unsafe.Pointer(&at))) == 0 {
+		return nil
+	}
+	return []float64{float64(at.X), float64(at.Y), float64(in.Right), float64(in.Bottom), float64(call(user32, "IsZoomed", win.hwnd))}
 }
 
 // middle fits a window onto the screen: in the middle, and smaller when the screen is small.

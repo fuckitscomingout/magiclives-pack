@@ -127,6 +127,47 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 
+==== Sounds ====
+
+The launcher's sounds were made from these recordings. Their makers gave
+them to everybody on freesound.org, under Creative Commons Zero (CC0 1.0):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+"Thwapping meat" by BoredtoInsanity: touching and pressing
+https://freesound.org/people/BoredtoInsanity/sounds/381789/
+
+"wet clay thud" by HighWaistedPants: touching, pressing, going back,
+switches, PLAY, an error
+https://freesound.org/people/HighWaistedPants/sounds/847272/
+
+"Leather Stress 1 (Short)" by Crinkem: pressing, going back, PLAY
+https://freesound.org/people/Crinkem/sounds/501015/
+
+"Gel Squelches" by mincedbeats: switches, PLAY
+https://freesound.org/people/mincedbeats/sounds/593990/
+
+"Gulp - Hard Swallow" by magnuswaker: PLAY
+https://freesound.org/people/magnuswaker/sounds/531755/
+
+"Underwater Deep Impact" by Sheyvan: PLAY
+https://freesound.org/people/Sheyvan/sounds/470084/
+
+"Heavy, wet impact" by puppetmaster685719: an error
+https://freesound.org/people/puppetmaster685719/sounds/626405/
+
+"180514 Heartbeat real TRP low freq loop" by TRP: the end of an install
+https://freesound.org/people/TRP/sounds/570983/
+
+"Snorring" by Humankind_01: the hum, the end of an install
+https://freesound.org/people/Humankind_01/sounds/843078/
+
+"02 Mainz Cathedral western crypt" by blaukreuz: the hum
+https://freesound.org/people/blaukreuz/sounds/131107/
+
+The hum has its tone from crimson_hum.ogg, one of FleshCraft's own sounds
+(MIT), which was calculated and not recorded.
+
+
 ==== Letters ====
 
 The launcher's letters were made from these fonts.

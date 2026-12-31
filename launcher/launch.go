@@ -7,17 +7,21 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
 
-// marks are lines that Prism and the game write while they start. Each one moves the progress on, so what the player
-// sees is where the game really is. The last one means that the game's own window is up.
-var marks = []struct {
+// A mark is a line that Prism or the game writes while it starts. Each one moves the progress on, so what the player
+// sees is where the game really is.
+type mark struct {
 	log, text string
 	percent   float64
 	status    string
-}{
+}
+
+// marks ends with the game's own window being up.
+var marks = []mark{
 	{"prism", "Settings loaded", 12, "Opening the engine"},
 	{"prism", "Accounts loaded", 20, "Opening the engine"},
 	{"prism", "\" launching", 28, "Checking the game"},
@@ -32,6 +36,15 @@ var marks = []struct {
 	{"game", "got version", 100, "It is awake"},
 	{"game", "Backend library: LWJGL", 100, "It is awake"}, // for a game that has Forge's early window turned off
 }
+
+// onwardMarks is for a game whose first window goes on with our picture. That window shows the way to the title screen,
+// so this one never says that the game is awake. Forge's red window still ends it, in case that one opened instead.
+var onwardMarks = append(slices.Clone(marks[:len(marks)-4]),
+	mark{"game", "Loading ImmediateWindowProvider", 86, "Loading the mods"},
+	mark{"game", "[FleshCraft/Window/]: Trying GL version", 93, "Loading the mods"},
+	mark{"game", "[FleshCraft/Window/]: The window is open", 100, "Loading the mods"},
+	mark{"game", "[EARLYDISPLAY/]: Requested GL version", 100, "It is awake"},
+	mark{"game", "Backend library: LWJGL", 100, "It is awake"})
 
 const (
 	gameBegins    = 54               // the mark where Prism starts the game itself
@@ -53,7 +66,16 @@ func (l *launcher) play() error {
 	stop := l.stop
 	l.mu.Unlock()
 	defer func() { l.mu.Lock(); l.stop = nil; l.mu.Unlock() }()
-	l.progress(3, "Waking it up", "")
+	missing := missingGameFiles(lay)
+	l.mu.Lock()
+	l.goesOn, l.alone, l.share = gameGoesOn(lay), false, 1
+	if l.goesOn && len(missing) > 0 {
+		l.share = launchersFirstPart
+	} else if l.goesOn {
+		l.share = launchersPart
+	}
+	l.mu.Unlock()
+	l.way(3, "Waking it up", "")
 	if _, game := running(lay); game {
 		return &problem{"It is already open", "FleshCraft is running. Look for its window, or close it and try again."}
 	}
@@ -73,7 +95,6 @@ func (l *launcher) play() error {
 		return errStopped
 	default:
 	}
-	missing := missingGameFiles(lay)
 	if len(missing) > 0 {
 		l.say(fmt.Sprintf("First start: Prism fetches Minecraft (%d parts are missing)", len(missing)))
 	}
@@ -103,7 +124,7 @@ func (l *launcher) play() error {
 	}
 	about = "No internet: single-player works, servers do not."
 	l.say("Starting again without the internet")
-	l.progress(5, "Starting offline", about)
+	l.way(5, "Starting offline", about)
 	if err := writeOfflineProfile(lay, mem); err != nil {
 		return err
 	}
@@ -129,6 +150,10 @@ func (l *launcher) follow(s start, stop chan struct{}) error {
 	if err := startPrism(lay, s.args...); err != nil {
 		return err
 	}
+	marks := marks
+	if l.goesOn {
+		marks = onwardMarks
+	}
 	began, moved, waits, seen, ran, asked, refused, gone, next, size, have := time.Now(), time.Now(), time.Now(), false, false, false, false, 0, 0, 0, 0
 	for tick := 0; ; tick++ {
 		select {
@@ -151,11 +176,19 @@ func (l *launcher) follow(s start, stop chan struct{}) error {
 		}
 		for i := len(marks) - 1; i >= next; i-- {
 			if m := marks[i]; strings.Contains(logs[m.log], m.text) {
-				l.progress(m.percent, m.status, s.about)
+				l.way(m.percent, m.status, s.about)
 				l.say(fmt.Sprintf("   %5.1f s  %s (%.0f%%)", time.Since(began).Seconds(), m.status, m.percent))
 				next, moved = i+1, time.Now()
 				if m.percent == 100 {
+					l.mu.Lock()
+					l.goesOn = l.goesOn && strings.HasPrefix(m.text, "[FleshCraft/Window/]")
+					l.mu.Unlock()
 					return nil
+				}
+				if l.goesOn && m.log == "game" { // from here on the page shows only what the game's window will show too
+					l.mu.Lock()
+					l.alone = true
+					l.mu.Unlock()
 				}
 				break
 			}
@@ -196,10 +229,10 @@ func (l *launcher) follow(s start, stop chan struct{}) error {
 					have, moved = n, time.Now()
 				}
 				if n < all {
-					l.progress(38+16*float64(n)/float64(all), "Fetching Minecraft", fmt.Sprintf("Only this first time: %d of %d files", n, all))
+					l.way(38+16*float64(n)/float64(all), "Fetching Minecraft", fmt.Sprintf("Only this first time: %d of %d files", n, all))
 				}
 			} else if begun && logs["game"] == "" {
-				l.progress(58, "Putting it together", "Only this first time. It can take a few minutes.")
+				l.way(58, "Putting it together", "Only this first time. It can take a few minutes.")
 			}
 		}
 		noJava := logs["game"] == "" && javaBox(lay)
@@ -227,6 +260,14 @@ func (l *launcher) follow(s start, stop chan struct{}) error {
 			showPrism(lay)
 		}
 	}
+}
+
+// way is progress on the way to the game's window. When that one goes on with the picture, it is only the first part.
+func (l *launcher) way(percent float64, status, detail string) {
+	l.mu.Lock()
+	percent *= l.share
+	l.mu.Unlock()
+	l.progress(percent, status, detail)
 }
 
 func (l *launcher) ask(status, what string) {

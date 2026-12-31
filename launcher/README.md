@@ -19,13 +19,13 @@ game for one player.
 | Home | PLAY, Memory, Options |
 | Install | installs from the files in the download. A newer download that is opened later offers itself here as an update |
 | Memory | Automatic, 3, 4, 6 or 8 GB |
-| Options | start right away, full or calm motion, repair or update from files, open the game folder, Desktop icon, account, copy details |
+| Options | start right away, full or calm motion, sound on or off, repair or update from files, open the game folder, Desktop icon, account, copy details |
 | Sign in | opens Prism for the player's Microsoft account, only when there is none yet |
 | Loading | the real start of the game, read from Prism's log and the game's log, with a Stop button |
 
 ## The downloads for players
 
-    tools/make-downloads.py --mod magiclives-1.0.0.jar --version 1.0.0 --sources
+    tools/make-downloads.py --mod magiclives-1.0.3.jar --window fleshcraft-window-1.0.3.jar --sources
 
 makes one file for each system in `dist/downloads`, with the launcher and everything it installs, and writes the version,
 addresses, sizes and checksums into `website/config.js`. It publishes nothing. `--help` explains the rest.
@@ -36,6 +36,9 @@ addresses, sizes and checksums into `website/config.js`. It publishes nothing. `
 | `FleshCraft-Mac.zip` | the app, with its files in `Contents/Resources/FleshCraft-Files` |
 | `FleshCraft-Linux.tar.gz` | a folder with the launcher, made like the one for Windows |
 | `FleshCraft-Sources.zip` | the source code that some licenses ask for. It belongs next to the others in the release |
+
+`--window` is the first window of the game, a small file that is built together with the mod from FleshCraft 1.0.3 on (see
+"From the launcher into the game" below). The tools refuse a mod that needs it when it is missing.
 
 `own.go` finds these files. The copy that the Desktop icon opens is the launcher alone, so the download can be deleted.
 Whose work is inside, and where its source code is, stands in `licenses/READ-ME.txt`. When a version of Prism, Java or a
@@ -126,6 +129,7 @@ For scripts and tests:
 | `engine.go` | unpack Prism and Java, write the game's settings |
 | `profile.go` | the offline profile (below) |
 | `launch.go` | start the game and follow the two logs for the loading bar |
+| `handoff.go` | the note for the game's own window, so that it goes on with the same picture (below) |
 | `ui.go` | hands the page to our own window on 127.0.0.1; every request needs a secret made at start |
 | `window_*.go` | the window: WebView2 on Windows, WKWebView on macOS, a browser app window on Linux |
 | `message.go` | a message that has to work without the page, as one picture in the same look |
@@ -148,6 +152,14 @@ Its big folders are links to the ones the game already has: nothing is stored tw
 knows the player's name but holds no account keys. **Never delete it with `os.RemoveAll`:** the links lead to the
 player's worlds.
 
+**From the launcher into the game** (`handoff.go`): `fleshcraft-window-….jar` in the game's `mods` folder replaces Forge's red
+loading window. It draws the same throat and letters as the page. While the game starts, the page tells several times a
+second where its window is and where everything in the picture is (`look` in `app.js`), and the launcher writes that into
+`fleshcraft-handoff.txt` in the game folder. The game's window opens in that place, with that picture, and the launcher closes
+450 ms later. From there on the game shows its own progress, so the launcher's bar only goes to 18% (50% on the first
+start). Without that file, or if Forge's window opens after all, everything is as before: the light opens and the page
+dissolves. The note also says whether Motion is calm, for the picture when the game closes.
+
 **The page** is `assets/ui`. Everything you see is drawn in square cells about 3 screen pixels wide:
 
 - `glsl.js` has the shared parts. `bayer8` is the fixed 8 by 8 threshold pattern; `ramp` uses it to pick one of two
@@ -161,6 +173,11 @@ player's worlds.
   New Century Schoolbook Bold for sentences and Times Bold for small print. A letter that is not in the table, in a
   folder's name for example, is cut to dots when it is needed (`letterOf` in `pixel.js`).
 - `plain.js` is the still version for a computer without WebGL2.
+- `sound.js` is everything you hear: a low hum under all of it, and a small wet answer to what is touched and pressed. It
+  watches the buttons itself, so a new button needs nothing for it. `tools/make-sounds.py` makes the files in `sounds`,
+  each as loud as it is played. Sound can be off (Options). It is silent while nobody sees the window, and when "Start
+  right away" starts the game. The hum begins with the window, not with the first click, because of `mayHum` in
+  `nonetwork.go` (WebView2, Edge, Chrome) and a line in `window.js` (WKWebView).
 - `keys.js` keeps a browser that serves as the window from opening its own search, print window, zoom, tabs and menus.
 - Motion can be full or calm (Options). Calm holds the eye and the blood still and fades from screen to screen. Until the
   player chooses, it follows the system: calm when "Show animations in Windows" is off or "Reduce motion" is on on a Mac.
@@ -176,6 +193,8 @@ CRAFT moves over them too (`glow`).
 - No smooth text. The browser and the system would each draw letters in their own smooth way, so neither gets to write
   anything: no fonts, no tooltips, no message boxes. `text_test.go` fails when one appears, or when a sentence is too long
   for its place. Only the title bar and the window for choosing a file belong to the system.
+- No sound without a line in `sounds/licenses.txt` and `licenses/Launcher.txt` about where it comes from, and none of
+  Minecraft's own.
 - Keep shaders cheap: a computer without a graphics card works through every branch for every cell.
 - The pack's own `README.md`, `MAC-GUIDE.md` and `README-hosting.txt` are part of the live pack. This folder is not
   (`.packwizignore`).

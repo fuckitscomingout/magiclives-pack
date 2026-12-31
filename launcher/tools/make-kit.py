@@ -3,7 +3,7 @@
 
 The shader is not in it: its license forbids handing the file out. The list only says where Modrinth has it.
 
-  make-kit.py --game GAME --archives ARCHIVES --out OUT/FleshCraft-Files [--system mac] [--mod JAR --version 1.0.0]
+  make-kit.py --game GAME --archives ARCHIVES --out OUT/FleshCraft-Files [--system mac] [--mod JAR --version 1.0.3 --window JAR]
               [--minecraft PRISM_DATA] [--zip]
 
 To make the downloads for players, use make-downloads.py, which calls this tool.
@@ -15,6 +15,8 @@ To make the downloads for players, use make-downloads.py, which calls this tool.
                 OpenJDK17U-jre_x64_windows_*.zip   OpenJDK17U-jre_x64_linux_*.tar.gz   OpenJDK17U-jre_{aarch64,x64}_mac_*.tar.gz
   --system    windows, mac or linux: only what that system needs
   --mod       a FleshCraft mod that is not in the pack's list yet, with its version. It takes the place of the listed one.
+  --window    fleshcraft-window-….jar, the first window of the game (see handoff.go). It is made together with the mod, and
+              every FleshCraft from 1.0.3 on needs it: without it the game starts in Forge's red window. "none" leaves it out.
   PRISM_DATA  Prism's data folder. Adds Minecraft's own files, so that not even Prism has to fetch them. Such a kit is
               for your own computers only: Minecraft belongs to Mojang and may not be passed on.
 
@@ -38,6 +40,12 @@ def mod_version(jar):
     return next((m["version"] for m in mods if m["modId"] == "magiclives"), "none, this is another mod")
 
 
+def brings_window(jar):
+    """Whether this FleshCraft mod goes on with the picture of a window of its own."""
+    with zipfile.ZipFile(jar) as z:
+        return any(n.startswith("com/idir/magiclives/transition103/") for n in z.namelist())
+
+
 def digest(path, kind="sha256"):
     with open(path, "rb") as f:
         return hashlib.file_digest(f, kind).hexdigest()
@@ -48,7 +56,7 @@ def main():
     a.add_argument("--pack", type=Path, default=Path(__file__).resolve().parents[2], help="the pack's repository (default: this one)")
     a.add_argument("--game", type=Path, required=True); a.add_argument("--archives", type=Path, required=True); a.add_argument("--out", type=Path, required=True)
     a.add_argument("--minecraft", type=Path); a.add_argument("--system", choices=SYSTEMS)
-    a.add_argument("--mod", type=Path); a.add_argument("--version"); a.add_argument("--zip", action="store_true", help="also write OUT.zip")
+    a.add_argument("--mod", type=Path); a.add_argument("--version"); a.add_argument("--window", type=Path); a.add_argument("--zip", action="store_true", help="also write OUT.zip")
     o = a.parse_args()
     if o.out.exists():
         sys.exit(f"{o.out} already exists")
@@ -56,6 +64,10 @@ def main():
         sys.exit("--mod and --version belong together")
     if o.mod and (has := mod_version(o.mod)) != o.version:
         sys.exit(f"{o.mod.name} says that it is version {has}, not {o.version}")
+    if o.mod and not o.window and brings_window(o.mod):
+        sys.exit(f"{o.mod.name} has a window of its own: add --window fleshcraft-window-….jar (or --window none)")
+    if o.window and o.window.name != "none" and not re.fullmatch(r"fleshcraft-window-[\d.]+\.jar", o.window.name):
+        sys.exit(f"{o.window.name} should be called fleshcraft-window-….jar: the launcher looks for that name")
     pack = tomllib.loads((o.pack / "pack.toml").read_text("utf-8"))
     kit = {"format": 1, "version": o.version or pack["version"], "minecraft": pack["versions"]["minecraft"], "forge": pack["versions"]["forge"], "keep": [], "engine": {}, "java": {}, "downloads": [], "files": []}
     problems = []
@@ -94,6 +106,11 @@ def main():
             add(source, f"pack/{name}")
             if f.get("preserve"):
                 kit["keep"].append(name)
+    if o.window and o.window.name != "none":
+        if o.window.is_file():
+            add(o.window, f"pack/mods/{o.window.name}")
+        else:
+            problems.append(f"missing: {o.window}")
     if problems:
         shutil.rmtree(o.out, ignore_errors=True)
         sys.exit("\n".join(problems) + "\nBring that FleshCraft up to date first.")

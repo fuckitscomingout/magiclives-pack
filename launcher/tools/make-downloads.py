@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Make the three downloads for players. Each one is a single file with the launcher and everything it installs.
 
-  make-downloads.py --mod magiclives-1.0.0.jar [--version 1.0.0] [--sources]
+  make-downloads.py --mod magiclives-1.0.3.jar --window fleshcraft-window-1.0.3.jar [--version 1.0.3] [--sources]
 
-The version is the one the mod jar gives itself, unless --version says otherwise (then both have to agree).
+The version is the one the mod jar gives itself, unless --version says otherwise (then both have to agree). --window is the
+game's first window, which is made together with the mod from 1.0.3 on (see make-kit.py).
 
 It writes into launcher/dist/downloads (or --out):
   FleshCraft-Windows.exe     the launcher with its files behind it in the same file
@@ -96,6 +97,8 @@ def check(kit):
             sys.exit(f"{f['path']} must not be in a download")
         if f["path"].endswith(".jar"):
             with zipfile.ZipFile(kit / f["path"]) as z:
+                if "META-INF/mods.toml" not in z.namelist():
+                    continue  # the game's first window is no mod
                 about = z.read("META-INF/mods.toml").decode("utf-8")
             if m := re.search(r'modId\s*=\s*"(xaero\w*|\w*fog\w*)"', about):
                 sys.exit(f"{f['path']} is {m[1]}, which must not be in a download")
@@ -125,7 +128,7 @@ echo "FleshCraft {version} is published. Launchers pick it up at their next PLAY
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("--mod", type=Path, required=True); a.add_argument("--version"); a.add_argument("--tag")
+    a.add_argument("--mod", type=Path, required=True); a.add_argument("--window", type=Path); a.add_argument("--version"); a.add_argument("--tag")
     a.add_argument("--out", type=Path, default=LAUNCHER / "dist/downloads"); a.add_argument("--cache", type=Path)
     a.add_argument("--website", type=Path, default=PACK / "website"); a.add_argument("--no-website", action="store_true")
     a.add_argument("--sources", action="store_true"); a.add_argument("--no-build", action="store_true")
@@ -160,7 +163,7 @@ def main():
     for system in ("windows", "mac", "linux"):
         kits[system] = work / system / "FleshCraft-Files"
         subprocess.run([sys.executable, HERE / "make-kit.py", "--game", cache / "game", "--archives", cache / "archives", "--out", kits[system],
-                        "--system", system, "--mod", o.mod, "--version", o.version], check=True)
+                        "--system", system, "--mod", o.mod, "--version", o.version] + (["--window", o.window] if o.window else []), check=True)
         check(kits[system])
 
     windows, mac, linux = (o.out / n for n in ("FleshCraft-Windows.exe", "FleshCraft-Mac.zip", "FleshCraft-Linux.tar.gz"))
