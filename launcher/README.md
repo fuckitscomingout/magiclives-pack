@@ -3,9 +3,10 @@
 One program for Windows, macOS and Linux. It installs FleshCraft from the files it brings along, sets how much memory the
 game gets, and starts the game.
 
-**The launcher itself uses the internet for one thing.** While it installs, it downloads the shader, Complementary
+**The launcher itself uses the internet for two things.** While it installs, it downloads the shader, Complementary
 Reimagined, from Modrinth (`shader.go`). Without the internet it installs everything else and the game starts without a
-shader. It has no update check, no server status and no server address, and it never joins a server by itself.
+shader. And before every start, PLAY brings FleshCraft and the launcher up to date from this repository's GitHub releases
+(`update.go`, below). It has no server status and no server address, and it never joins a server by itself.
 
 **PLAY starts the game signed in.** The launcher hands the start to Prism Launcher, which signs the player in with
 Microsoft. So Minecraft's own Multiplayer menu works, like in any other launcher. Without the internet, PLAY starts the
@@ -41,6 +42,22 @@ Whose work is inside, and where its source code is, stands in `licenses/READ-ME.
 mod changes, change that file and the tables in `make-downloads.py` too.
 
 A launcher without files looks for a `FleshCraft-Files` folder or zip next to it (`tools/make-kit.py`), or asks for one.
+
+## Updates
+
+Before each start PLAY reads `channel.json` from the release `fleshcraft-channel` of this repository. It names the current
+FleshCraft, every file of the pack with its size, SHA-256 and address, and the newest launcher for each system.
+
+- A newer launcher is downloaded, checked, put where the Desktop icon finds it, and started. It goes on with PLAY.
+- The pack follows the channel, also back to an earlier version. Only files that differ are downloaded, into
+  `<install folder>/update`. They are installed (`kit.go`) only when all of them have arrived and match. An update
+  that was interrupted after that is finished at the next PLAY, without the internet.
+- No internet, or no channel yet: the game starts as it is, after at most 6 seconds. A named update that cannot be had
+  is an error with TRY AGAIN, so the player never plays a version that does not match the server unknowingly.
+- Only HTTPS addresses on github.com and GitHub's download hosts are followed.
+
+`tools/make-downloads.py` writes the channel next to the downloads. How to publish it is in `CHANGES_AUTOUPDATE.md` at
+the top of the repository.
 
 ## What a new computer needs
 
@@ -93,6 +110,7 @@ For scripts and tests:
 | `ML_ROOT`, `ML_DESKTOP` | use this folder instead of the normal install folder / Desktop |
 | `ML_NO_GUI=install` or `play` | do the job without a window |
 | `ML_UI_PORT` | fixed port for the page |
+| `ML_UPDATE_URL` | another HTTPS address for `channel.json`, for testing against a stand-in |
 | `ML_NO_WEBVIEW2=1` (Windows), `ML_NO_WEBVIEW=1` (macOS) | use a browser window instead of the built-in one |
 | `ML_BROWSER_FLAGS` | extra options for that browser window |
 
@@ -103,7 +121,8 @@ For scripts and tests:
 | `launcher.go` | what the launcher is doing now, settings, error messages, log |
 | `kit.go` | the files to install: find them, check every one by SHA-256, install, repair, update |
 | `own.go` | the files that came in the same download as the launcher |
-| `shader.go` | download the shader from Modrinth during an install; the only file that may use the internet |
+| `shader.go` | download the shader from Modrinth during an install |
+| `update.go` | the updates before each start, from the pack's GitHub releases. With `shader.go` the only files that may use the internet |
 | `engine.go` | unpack Prism and Java, write the game's settings |
 | `profile.go` | the offline profile (below) |
 | `launch.go` | start the game and follow the two logs for the loading bar |
@@ -153,7 +172,7 @@ CRAFT moves over them too (`glow`).
 
 ## Rules
 
-- No network code outside `shader.go`, and no address but Modrinth's in it. Signing in is Prism's job. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
+- No network code outside `shader.go` and `update.go`, and no address but Modrinth's and the pack's releases in them. Signing in is Prism's job. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
 - No smooth text. The browser and the system would each draw letters in their own smooth way, so neither gets to write
   anything: no fonts, no tooltips, no message boxes. `text_test.go` fails when one appears, or when a sentence is too long
   for its place. Only the title bar and the window for choosing a file belong to the system.

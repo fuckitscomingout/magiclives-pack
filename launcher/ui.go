@@ -216,8 +216,9 @@ func runGUI(l *launcher) {
 		time.Sleep(6 * time.Second) // the page says goodbye by itself after about two seconds; this is for when it cannot
 		u.close()
 	}
+	l.onRestart = u.close
 	l.mu.Lock()
-	rightAway := l.set.RightAway && l.ready && l.needs == "" && !l.update
+	rightAway := (l.set.RightAway || l.updated) && l.ready && l.needs == "" && !l.update
 	l.mu.Unlock()
 	if rightAway {
 		l.startPlay()

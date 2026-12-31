@@ -15,8 +15,9 @@ The last change to the launcher, the build scripts or the site is commit `2e0a13
 - If Microsoft wants the player to sign in again, the launcher says so and brings Prism's question to the front.
 - The one-time sign-in is still done by Prism Launcher, on Microsoft's own page. The check that the player owns Minecraft
   is untouched, and the launcher never sees a password.
-- The launcher knows no server address, joins nothing by itself and shows no server status. It still updates nothing by
-  itself. Its texts about being offline now say what is true.
+- The launcher knows no server address, joins nothing by itself and shows no server status. Its texts about being
+  offline now say what is true.
+- Since launcher 1.5.0, PLAY updates FleshCraft and the launcher first (see `CHANGES_AUTOUPDATE.md`).
 
 **One download per system**
 

@@ -66,6 +66,8 @@ type launcher struct {
 	totalRAM int
 
 	onPlaying func() // called when the game's window is up
+	onRestart func() // called when a newer launcher has taken over
+	updated   bool   // this launcher was started by an older one that updated it
 }
 
 func newLauncher() *launcher {
@@ -193,6 +195,11 @@ func (l *launcher) start(name, phase string, run func() error) {
 			if l.onPlaying != nil {
 				l.onPlaying()
 			}
+		case errors.Is(err, errRestarted):
+			l.setPhase("idle")
+			if l.onRestart != nil {
+				l.onRestart()
+			}
 		case err == nil, errors.Is(err, errStopped):
 			l.setPhase("idle")
 		default:
@@ -240,7 +247,15 @@ func (l *launcher) startPlay() {
 		l.mu.Unlock()
 		return
 	}
-	l.start("play", "launching", l.play)
+	l.start("play", "launching", l.updateThenPlay)
+}
+
+// updateThenPlay is PLAY: first the updates, then the game.
+func (l *launcher) updateThenPlay() error {
+	if err := l.bringUpToDate(!l.updated); err != nil {
+		return err
+	}
+	return l.play()
 }
 func (l *launcher) startInstall() { l.start("install", "working", l.install) }
 

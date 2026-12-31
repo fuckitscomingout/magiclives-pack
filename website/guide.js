@@ -39,6 +39,7 @@ const downloading = (file, more) => ({
 
 const anyone = [
   ['It says that a file is damaged or missing.', 'The download was cut off. Delete it and download it again.'],
+  ['Do I download it again for a new version?', 'No. PLAY brings FleshCraft and the launcher up to date by itself, then starts the game.'],
   ['The shader could not be downloaded.', 'FleshCraft works without it. With internet, open Options in the launcher, then Game files, and choose the file you downloaded. That adds it.'],
   ['Minecraft says that you do not own it.', 'Sign in with the Microsoft account that bought Minecraft: Java Edition. Bedrock and Xbox editions do not count.'],
   ['The Add Microsoft account button is gone.', 'Press SIGN IN in FleshCraft once more. That opens it again.'],
