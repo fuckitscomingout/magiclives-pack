@@ -1,26 +1,26 @@
 // The only place with the version, the addresses, the sizes and the checksums of the downloads.
 // launcher/tools/make-downloads.py writes this file.
 export const config = {
-  "version": "1.0.3",
+  "version": "1.0.4",
   "minecraft": "1.20.1",
   "downloads": {
     "windows": {
       "file": "FleshCraft-Windows.exe",
-      "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.3/FleshCraft-Windows.exe",
-      "bytes": 373572948,
-      "sha256": "1c3877a4d0e652e3543c875bf0397998904b289789d65f8632e6f1e16d481373"
+      "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.4/FleshCraft-Windows.exe",
+      "bytes": 402447361,
+      "sha256": "dde9d7822fa7db0d73f8eb9d7b8b22dc1d3b1729391c85abf481224d23e35350"
     },
     "mac": {
       "file": "FleshCraft-Mac.zip",
-      "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.3/FleshCraft-Mac.zip",
-      "bytes": 428335687,
-      "sha256": "403978328aee5a16ce466543bf4f3f1b4c988b01a6ef8346b50927faf3ad4ed8"
+      "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.4/FleshCraft-Mac.zip",
+      "bytes": 457205525,
+      "sha256": "fa55d07092133296c0d8190db1e637c59981f926b703138234076a00654b2ff0"
     },
     "linux": {
       "file": "FleshCraft-Linux.tar.gz",
-      "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.3/FleshCraft-Linux.tar.gz",
-      "bytes": 394858273,
-      "sha256": "b59d4387ebfe3b3fbbcb56690024adcaaa2245f5e2f469c86b6340358c3c302a"
+      "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.4/FleshCraft-Linux.tar.gz",
+      "bytes": 423660526,
+      "sha256": "815a259380de9c8ea78dfb51f4b8d958474a2c852399c97896d1deec91be1eda"
     }
   }
 };
