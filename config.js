@@ -7,20 +7,20 @@ export const config = {
     "windows": {
       "file": "FleshCraft-Windows.exe",
       "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.4/FleshCraft-Windows.exe",
-      "bytes": 402444432,
-      "sha256": "be4f08b12099fce3fc1ce956b626f9c81387042a3b63341e3164152ec8abbd92"
+      "bytes": 402447361,
+      "sha256": "dde9d7822fa7db0d73f8eb9d7b8b22dc1d3b1729391c85abf481224d23e35350"
     },
     "mac": {
       "file": "FleshCraft-Mac.zip",
       "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.4/FleshCraft-Mac.zip",
-      "bytes": 457202595,
-      "sha256": "a61367392839415cbd9aeaaf4b77482a61e50f16cc9ab95ffad7fd0628c0e834"
+      "bytes": 457205525,
+      "sha256": "fa55d07092133296c0d8190db1e637c59981f926b703138234076a00654b2ff0"
     },
     "linux": {
       "file": "FleshCraft-Linux.tar.gz",
       "url": "https://github.com/fuckitscomingout/magiclives-pack/releases/download/fleshcraft-1.0.4/FleshCraft-Linux.tar.gz",
-      "bytes": 423657640,
-      "sha256": "781818c8443698c80428d4ab17f4ae9a2c4195c53225b4054c142baf41a98ffc"
+      "bytes": 423660526,
+      "sha256": "815a259380de9c8ea78dfb51f4b8d958474a2c852399c97896d1deec91be1eda"
     }
   }
 };
