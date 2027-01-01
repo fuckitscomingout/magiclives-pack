@@ -22,7 +22,7 @@
         <button data-px="box" data-go="options">Options</button>
       </div>
     </div>
-    <div class="foot"><p data-px="small" data-ink="dim">Plays offline. PLAY makes no connections.</p><p data-px="small" data-ink="dim" class="version"></p></div>
+    <div class="foot"><p data-px="small" data-ink="dim" id="home-foot">No internet? Single-player still works.</p><p data-px="small" data-ink="dim" class="version"></p></div>
   </section>
 
   <section class="screen" id="setup" aria-label="Install FleshCraft">
@@ -38,7 +38,7 @@
         <button data-px="box" data-do="choose" id="setup-choose">Browse</button>
       </div>
     </div>
-    <div class="foot"><p data-px="small" data-ink="dim">Works offline. Only the shader is downloaded.</p><p data-px="small" data-ink="dim" class="version"></p></div>
+    <div class="foot"><p data-px="small" data-ink="dim">Only the shader is downloaded.</p><p data-px="small" data-ink="dim" class="version"></p></div>
   </section>
 
   <section class="screen" id="memory" aria-labelledby="memory-t">
@@ -59,10 +59,10 @@
       <div class="rows">
         <button data-px="row" data-do="auto" data-hint="Skips this window and starts the game as soon as the launcher opens. Press Escape while it loads to come back.">Start right away</button>
         <button data-px="row" data-do="motion" data-hint="Full moves everything. Calm holds the eye still and fades softly from one screen to the next.">Motion</button>
-        <button data-px="row" data-do="choose" data-hint="Repairs or updates FleshCraft from a FleshCraft-Files folder or zip on this computer. Your worlds and settings stay.">Game files</button>
+        <button data-px="row" data-do="choose" data-hint="Repairs or updates FleshCraft from the file you downloaded. Your worlds and settings stay.">Game files</button>
         <button data-px="row" data-do="folder" data-hint="Opens the folder with your worlds, screenshots and mods.">Game folder</button>
         <button data-px="row" data-do="icon" data-hint="Puts a FleshCraft icon on the Desktop that opens this launcher.">Desktop icon</button>
-        <button data-px="row" data-do="signin" data-hint="Opens Prism, the program that holds your Minecraft account. Prism uses the internet to sign in. This launcher does not.">Account</button>
+        <button data-px="row" data-do="signin" data-hint="Opens Prism, the program that signs you in to Minecraft with your Microsoft account. This launcher never sees your password.">Account</button>
         <button data-px="row" data-do="copy" data-hint="Copies what the launcher did, so you can paste it to Idir if something goes wrong.">Details</button>
       </div>
     </div>
@@ -82,7 +82,7 @@
     <div class="bottom raised">
       <div data-vein="179" id="working-vein"></div>
     </div>
-    <div class="foot"><p data-px="small" data-ink="dim">Copying from this computer. Only the shader is downloaded.</p></div>
+    <div class="foot"><p data-px="small" data-ink="dim">Your worlds and settings stay.</p></div>
   </section>
 
   <section class="screen" id="launching" aria-label="Starting the game">
@@ -110,7 +110,7 @@
         <button data-px="box" data-back>&#8592; Back</button>
       </div>
     </div>
-    <div class="foot"><p data-px="small" data-ink="dim">Prism uses the internet for this. This launcher does not.</p></div>
+    <div class="foot"><p data-px="small" data-ink="dim">Microsoft asks for your password. This launcher never does.</p></div>
   </section>
 
   <section class="screen" id="error" aria-labelledby="error-t">

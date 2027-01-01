@@ -208,7 +208,7 @@ func sha256Of(p string) (string, error) {
 	return s.hex(), err
 }
 
-// ---- Prism's normal profile: used only when the player opens Prism, to sign in ---------------------------------------
+// ---- Prism's normal profile: it signs the player in and starts the game ----------------------------------------------
 
 func configurePrism(lay layout) error {
 	if err := os.MkdirAll(filepath.Join(lay.Data, "icons"), 0o755); err != nil {
@@ -344,7 +344,7 @@ func isJava17(java string) bool {
 // ---- what is on this computer ----------------------------------------------------------------------------------------
 
 // missingGameFiles names the parts of Minecraft itself that are not here yet. They belong to Mojang, so a kit for
-// everyone cannot contain them; Prism fetches them once, after the player has signed in.
+// everyone cannot contain them; Prism fetches them from Mojang on the first start, after the player has signed in.
 func missingGameFiles(lay layout) []string {
 	vers := componentVersions(lay.Inst)
 	mc, forge := vers["net.minecraft"], vers["net.minecraftforge"]
@@ -404,6 +404,24 @@ func missingGameFiles(lay layout) []string {
 		}
 	}
 	return best
+}
+
+// fetched counts Minecraft's pictures, sounds and languages: how many are here, and how many there will be. They are most
+// of what the first start fetches.
+func fetched(lay layout) (have, all int) {
+	lists, _ := filepath.Glob(filepath.Join(lay.Data, "assets", "indexes", "*.json"))
+	for _, list := range lists {
+		var index struct {
+			Objects map[string]struct{ Hash string }
+		}
+		json.Unmarshal([]byte(readText(list)), &index)
+		for _, o := range index.Objects {
+			if all++; len(o.Hash) > 2 && fileExists(filepath.Join(lay.Data, "assets", "objects", o.Hash[:2], o.Hash)) {
+				have++
+			}
+		}
+	}
+	return have, all
 }
 
 // systemName is what Minecraft's file lists call this system.

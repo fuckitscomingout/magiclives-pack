@@ -1,9 +1,12 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -31,7 +34,7 @@ func writeStarterApp(app string, lay layout) error {
 	return nil
 }
 
-func makeShortcuts(_ *launcher, lay layout) error {
+func makeShortcuts(l *launcher, lay layout) error {
 	if err := copySelf(lay); err != nil {
 		return err
 	}
@@ -39,5 +42,15 @@ func makeShortcuts(_ *launcher, lay layout) error {
 	if strings.Contains(readText(filepath.Join(old, "Contents", "MacOS", "MagicLives")), "made by MagicLives Setup") {
 		os.RemoveAll(old)
 	}
-	return writeStarterApp(filepath.Join(desktopDir(), desktopIconName), lay)
+	app := filepath.Join(desktopDir(), desktopIconName)
+	h := sha256.Sum256(slices.Concat([]byte(starterPlist+starterScript(lay)+app), windowJS, iconICNS))
+	made := hex.EncodeToString(h[:8])
+	if l.set.Icon == made && fileExists(app) {
+		return nil // macOS asks the player before a program may change something on the Desktop
+	}
+	if err := writeStarterApp(app, lay); err != nil {
+		return err
+	}
+	l.change(func(s *settings) { s.Icon = made })
+	return nil
 }

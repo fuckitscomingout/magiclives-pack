@@ -122,15 +122,24 @@ func TestNoMessageBoxes(t *testing.T) {
 	}
 }
 
-// Idir did not want these two lines (28 December 2026).
+// TestLinesThatAreGone: these lines were taken out for good.
 func TestLinesThatAreGone(t *testing.T) {
 	for f, text := range source(t) {
 		if m := regexp.MustCompile(`(?i)everything here is alive|most of it is hungry|everything it needs is on|tagline`).FindString(text); m != "" {
 			t.Errorf("%s still has %q", f, m)
 		}
 	}
-	has(t, source(t)["assets/ui/index.html"], `<p data-px="small" data-ink="dim">Plays offline. PLAY makes no connections.</p><p data-px="small" data-ink="dim" class="version"></p>`)
+	has(t, source(t)["assets/ui/index.html"], `<p data-px="small" data-ink="dim" id="home-foot">No internet? Single-player still works.</p><p data-px="small" data-ink="dim" class="version"></p>`)
 	has(t, source(t)["assets/ui/app.js"], "set(`Version ${s.version}`)")
+}
+
+// TestLinesStayTrue: PLAY signs the player in now, so nothing may promise that it makes no connections.
+func TestLinesStayTrue(t *testing.T) {
+	for f, text := range source(t) {
+		if m := regexp.MustCompile(`(?i)plays offline|makes no connections|press launch once|works offline`).FindString(text); m != "" {
+			t.Errorf("%s still says %q", f, m)
+		}
+	}
 }
 
 // The page's letters are drawn on a part of the window that is 200 cells wide, and 14 of them are margin. A longer title
@@ -201,6 +210,10 @@ func TestSentencesFit(t *testing.T) {
 			room -= 6 + small.width("Version "+launcherVersion)
 		}
 		fits(small, m[1], room, 1)
+	}
+	foot := regexp.MustCompile(`text\('#home-foot', s\.first \? '([^']+)' : '([^']+)'\)`).FindStringSubmatch(all["assets/ui/app.js"])
+	for _, s := range foot[1:] {
+		fits(small, s, 360-28-6-small.width("Version "+launcherVersion), 1)
 	}
 }
 

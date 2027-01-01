@@ -11,10 +11,10 @@ import (
 // player downloaded can be thrown away.
 func copySelf(lay layout) error {
 	exe, err := os.Executable()
-	if err != nil || samePath(exe, lay.Starter) {
+	if err != nil || samePath(exe, lay.Starter) || savedIsNewer(lay) && fileExists(lay.Starter) {
 		return err
 	}
-	b, err := os.ReadFile(exe)
+	b, err := readProgram(exe)
 	if err != nil {
 		return err
 	}

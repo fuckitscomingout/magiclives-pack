@@ -1,31 +1,71 @@
 # FleshCraft launcher
 
-One program for Windows, macOS and Linux. It installs FleshCraft from files that are already on the computer, sets how
-much memory the game gets, and starts the game.
+One program for Windows, macOS and Linux. It installs FleshCraft from the files it brings along, sets how much memory the
+game gets, and starts the game.
 
-**It uses the internet for one thing.** While it installs, it downloads the shader, Complementary Reimagined, from Modrinth
-(`shader.go`). Without the internet it installs everything else and the game starts without a shader. Opening the
-launcher and pressing PLAY make no connections: there is no update check, no server status and no server address in it.
-Minecraft itself is started by Prism Launcher, in a separate offline profile that cannot reach the internet either.
+**The launcher itself uses the internet for two things.** While it installs, it downloads the shader, Complementary
+Reimagined, from Modrinth (`shader.go`). Without the internet it installs everything else and the game starts without a
+shader. And before every start, PLAY brings FleshCraft and the launcher up to date from this repository's GitHub releases
+(`update.go`, below). It has no server status and no server address, and it never joins a server by itself.
+
+**PLAY starts the game signed in.** The launcher hands the start to Prism Launcher, which signs the player in with
+Microsoft. So Minecraft's own Multiplayer menu works, like in any other launcher. Without the internet, PLAY starts the
+game for one player.
 
 ## What a player sees
 
 | Screen | What it does |
 | --- | --- |
 | Home | PLAY, Memory, Options |
-| Install | installs from a `FleshCraft-Files` folder or zip next to the launcher, or from one chosen with Browse |
+| Install | installs from the files in the download. A newer download that is opened later offers itself here as an update |
 | Memory | Automatic, 3, 4, 6 or 8 GB |
 | Options | start right away, full or calm motion, repair or update from files, open the game folder, Desktop icon, account, copy details |
+| Sign in | opens Prism for the player's Microsoft account, only when there is none yet |
 | Loading | the real start of the game, read from Prism's log and the game's log, with a Stop button |
+
+## The downloads for players
+
+    tools/make-downloads.py --mod magiclives-1.0.0.jar --version 1.0.0 --sources
+
+makes one file for each system in `dist/downloads`, with the launcher and everything it installs, and writes the version,
+addresses, sizes and checksums into `website/config.js`. It publishes nothing. `--help` explains the rest.
+
+| Download | What it is |
+| --- | --- |
+| `FleshCraft-Windows.exe` | the launcher, with its files behind it in the same file as a zip |
+| `FleshCraft-Mac.zip` | the app, with its files in `Contents/Resources/FleshCraft-Files` |
+| `FleshCraft-Linux.tar.gz` | a folder with the launcher, made like the one for Windows |
+| `FleshCraft-Sources.zip` | the source code that some licenses ask for. It belongs next to the others in the release |
+
+`own.go` finds these files. The copy that the Desktop icon opens is the launcher alone, so the download can be deleted.
+Whose work is inside, and where its source code is, stands in `licenses/READ-ME.txt`. When a version of Prism, Java or a
+mod changes, change that file and the tables in `make-downloads.py` too.
+
+A launcher without files looks for a `FleshCraft-Files` folder or zip next to it (`tools/make-kit.py`), or asks for one.
+
+## Updates
+
+Before each start PLAY reads `channel.json` from the release `fleshcraft-channel` of this repository. It names the current
+FleshCraft, every file of the pack with its size, SHA-256 and address, and the newest launcher for each system.
+
+- A newer launcher is downloaded, checked, put where the Desktop icon finds it, and started. It goes on with PLAY.
+- The pack follows the channel, also back to an earlier version. Only files that differ are downloaded, into
+  `<install folder>/update`. They are installed (`kit.go`) only when all of them have arrived and match. An update
+  that was interrupted after that is finished at the next PLAY, without the internet.
+- No internet, or no channel yet: the game starts as it is, after at most 6 seconds. A named update that cannot be had
+  is an error with TRY AGAIN, so the player never plays a version that does not match the server unknowingly.
+- Only HTTPS addresses on github.com and GitHub's download hosts are followed.
+
+`tools/make-downloads.py` writes the channel next to the downloads. How to publish it is in `CHANGES_AUTOUPDATE.md` at
+the top of the repository.
 
 ## What a new computer needs
 
-1. **`FleshCraft-Files`** next to the launcher: the mods and configs, Prism Launcher and Java 17. Make it with
-   `tools/make-kit.py` (it only reads and writes local files; run it with `--help`).
-2. **One sign-in with Microsoft in Prism.** Only Prism can do this, and it needs the internet once. The launcher opens
-   Prism for it and moves on by itself when it is done.
-3. **Minecraft's own files.** Prism fetches them from Mojang the first time the game is launched there. A kit made with
-   `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
+1. **The download**: the mods and configs, Prism Launcher and Java 17.
+2. **One sign-in with Microsoft in Prism.** Only Prism can do this. The launcher opens it, and an empty Prism shows one
+   button, Add Microsoft account. When the account is there, the launcher closes Prism and moves on by itself.
+3. **Minecraft's own files.** Prism fetches them from Mojang on the first PLAY, which therefore needs the internet. A kit
+   made with `--minecraft` already has them, but such a kit is for your own computers only: Minecraft may not be passed on.
 
 **The shader is not in the kit, and must never be.** Its license (Complementary License Agreement 1.8, section 1.2) lets
 modpacks use it only through Modrinth or CurseForge, unmodified. The kit's list holds its Modrinth address and SHA-512,
@@ -70,6 +110,7 @@ For scripts and tests:
 | `ML_ROOT`, `ML_DESKTOP` | use this folder instead of the normal install folder / Desktop |
 | `ML_NO_GUI=install` or `play` | do the job without a window |
 | `ML_UI_PORT` | fixed port for the page |
+| `ML_UPDATE_URL` | another HTTPS address for `channel.json`, for testing against a stand-in |
 | `ML_NO_WEBVIEW2=1` (Windows), `ML_NO_WEBVIEW=1` (macOS) | use a browser window instead of the built-in one |
 | `ML_BROWSER_FLAGS` | extra options for that browser window |
 
@@ -78,8 +119,10 @@ For scripts and tests:
 | File | Job |
 | --- | --- |
 | `launcher.go` | what the launcher is doing now, settings, error messages, log |
-| `kit.go` | `FleshCraft-Files`: find it, check every file by SHA-256, install, repair, update |
-| `shader.go` | download the shader from Modrinth during an install; the only file that may use the internet |
+| `kit.go` | the files to install: find them, check every one by SHA-256, install, repair, update |
+| `own.go` | the files that came in the same download as the launcher |
+| `shader.go` | download the shader from Modrinth during an install |
+| `update.go` | the updates before each start, from the pack's GitHub releases. With `shader.go` the only files that may use the internet |
 | `engine.go` | unpack Prism and Java, write the game's settings |
 | `profile.go` | the offline profile (below) |
 | `launch.go` | start the game and follow the two logs for the loading bar |
@@ -87,6 +130,17 @@ For scripts and tests:
 | `window_*.go` | the window: WebView2 on Windows, WKWebView on macOS, a browser app window on Linux |
 | `message.go` | a message that has to work without the page, as one picture in the same look |
 | `nonetwork.go` | options that stop the browser engine from contacting anything by itself |
+
+**What PLAY does** (`launch.go`): it starts Prism with the player's own profile (`--launch`, `--profile`) and reads Prism's
+log. There are three ways on:
+
+- Prism has signed the player in: the game starts. On the first start Prism fetches Minecraft and puts Forge together.
+- Nobody answered, or Microsoft's servers have trouble: the launcher closes that Prism and starts the game again in the
+  offline profile, for single-player. After 30 seconds without an answer it does the same.
+- Microsoft answered no, for example after months without playing: Prism asks the player to sign in again, and the
+  launcher says which button to press.
+
+Whether somebody owns Minecraft is decided by Microsoft and Prism alone. Without an account that owns it, there is no PLAY.
 
 **The offline profile** is a second Prism folder, `<install folder>/offline`. Its proxy is a dead end (`deadEnd` in
 `profile.go`: port 9 of this computer, on Windows the address 0.0.0.0), so whatever Prism tries by itself stops there.
@@ -118,7 +172,7 @@ CRAFT moves over them too (`glow`).
 
 ## Rules
 
-- No network code outside `shader.go`, and no address but Modrinth's in it. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
+- No network code outside `shader.go` and `update.go`, and no address but Modrinth's and the pack's releases in them. Signing in is Prism's job. `TestNoNetworkCode` and `TestPageUsesNothingFromOutside` fail when some appears.
 - No smooth text. The browser and the system would each draw letters in their own smooth way, so neither gets to write
   anything: no fonts, no tooltips, no message boxes. `text_test.go` fails when one appears, or when a sentence is too long
   for its place. Only the title bar and the window for choosing a file belong to the system.

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#070204">
+<title>FleshCraft</title>
+<meta name="description" content="Download FleshCraft, a horror pack for Minecraft: Java Edition 1.20.1, for Windows, Mac or Linux.">
+<meta property="og:title" content="FleshCraft">
+<meta property="og:description" content="A horror pack for Minecraft: Java Edition 1.20.1. One download for Windows, Mac or Linux.">
+<link rel="icon" href="icon.ico">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="art/glyphs.js">
+<script type="module" src="app.js"></script>
+</head>
+<body bgcolor="#070204">
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<main id="app">
+  <section class="screen" id="home" aria-label="FleshCraft">
+    <h1 class="vh">FleshCraft</h1>
+    <div class="fed">
+      <a data-px="slab" id="get" href="#windows-1">DOWNLOAD</a>
+      <p data-px="text" id="which" data-rows="1"></p>
+      <div class="pair" id="systems" role="group" aria-label="Your computer"></div>
+    </div>
+    <nav>
+      <a data-px="box" id="to-guide" href="#guide-windows">Guide</a>
+      <a data-px="box" href="#changelog">Changes</a>
+      <a data-px="box" href="#credits">Credits</a>
+    </nav>
+    <div class="foot">
+      <p data-px="small" id="need">You need a Microsoft account that has Minecraft: Java Edition.</p>
+      <p data-px="small" data-ink="dim" class="notice">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="steps" aria-labelledby="step-title">
+    <div class="room"></div>
+    <div data-picture id="step-picture"></div>
+    <div class="words" aria-live="polite">
+      <p data-px="small" data-ink="dim" id="step-count"></p>
+      <h1 data-px="title" id="step-title"></h1>
+      <p data-px="text" data-rows="6" id="step-text"></p>
+    </div>
+    <div class="acts">
+      <button data-px="slab" id="next">NEXT</button>
+      <div class="pair">
+        <button data-px="box" id="step-back">&#8592; Back</button>
+        <a data-px="box" id="again" href="#">Download again</a>
+        <a data-px="box" id="all" href="#">All steps</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen long" id="guide" aria-labelledby="guide-title"></section>
+  <section class="screen long" id="credits" aria-labelledby="credits-title"></section>
+  <section class="screen long" id="changelog" aria-labelledby="changelog-title"></section>
+</main>
+
+<canvas id="veil" aria-hidden="true" hidden></canvas>
+<noscript><p style="position:fixed;inset:auto 24px 24px;color:#ede0c6;font:18px serif">This page needs JavaScript. The downloads are also on <a style="color:#ff4b41" href="https://github.com/fuckitscomingout/magiclives-pack/releases">GitHub</a>.</p></noscript>
+</body>
+</html>

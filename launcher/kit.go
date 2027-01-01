@@ -16,13 +16,15 @@ import (
 )
 
 // A kit is what a new computer needs to install FleshCraft: a folder called FleshCraft-Files
-// (or that folder as a zip) that sits next to the launcher or is chosen by the player. tools/make-kit.py builds it.
+// (or that folder as a zip). It comes in one piece with the launcher (own.go), sits next to it, or is chosen by the player.
+// tools/make-kit.py builds it.
 //
 //	fleshcraft-files.json   what is inside, with the size and SHA-256 of every file
 //	                        and where Modrinth has the shader, which may not be in the kit itself
 //	pack/                   mods and configs, exactly as they go into the game folder
 //	engine/                 Prism Launcher, one archive for each system
 //	java/                   Java 17, one archive for each system
+//	licenses/               whose work this is, under which terms, and where its source code is
 //	minecraft/              only in a personal kit made from your own install: Minecraft's own files
 const (
 	kitFolder   = "FleshCraft-Files"
@@ -75,8 +77,10 @@ func openKit(p string) (fs.FS, func(), error) {
 	}
 	var files fs.FS = zr
 	if _, err := fs.Stat(files, kitListFile); err != nil {
-		if m, _ := fs.Glob(files, "*/"+kitListFile); len(m) == 1 {
-			files, _ = fs.Sub(files, path.Dir(m[0]))
+		for _, at := range []string{"*/", "*.app/Contents/Resources/" + kitFolder + "/"} { // the second is a Mac download that is still zipped
+			if m, _ := fs.Glob(files, at+kitListFile); len(m) == 1 {
+				files, _ = fs.Sub(files, path.Dir(m[0]))
+			}
 		}
 	}
 	return files, func() { zr.Close() }, nil
@@ -86,6 +90,7 @@ func readKit(p string) (*kit, error) {
 	if filepath.Base(p) == kitListFile {
 		p = filepath.Dir(p)
 	}
+	p = kitIn(p)
 	files, done, err := openKit(p)
 	if err != nil {
 		return nil, err
@@ -120,11 +125,14 @@ func safePath(p string) bool {
 	return p != "." && fs.ValidPath(p) && !strings.ContainsAny(p, "\\:\x00")
 }
 
-var errLocked = &problem{"The files are locked", "This computer does not let the launcher read FleshCraft-Files where it is now. Move both into a new folder in your home folder, then open the launcher there."}
+var errLocked = &problem{"The files are locked", "This computer does not let the launcher read its files where they are now. Move FleshCraft into a new folder in your home folder, then open it there."}
 
-// findKit looks at the place chosen last, then next to the launcher, then in the launcher's own folder. locked means that
+// findKit looks in this download, at the place chosen last, then next to the launcher, then in the launcher's own folder. locked means that
 // there are files, but the system does not let the launcher read them: macOS asks the player about some folders.
 func findKit(chosen string, lay layout) (k *kit, locked bool) {
+	if k := ownKit(); k != nil {
+		return k, false
+	}
 	try := []string{}
 	if chosen != "" {
 		try = append(try, chosen)
@@ -153,6 +161,7 @@ func findKit(chosen string, lay layout) (k *kit, locked bool) {
 // installed is <Root>/installed-files.json: what the last kit put into the game folder, so the next one can tidy up.
 type installed struct {
 	Version string   `json:"version"`
+	Kit     string   `json:"kit"` // which kit it was, see id in own.go
 	Files   []string `json:"files"`
 }
 
@@ -193,7 +202,7 @@ func copyChecked(files fs.FS, f kitFile, dest string, tick func(int64)) (changed
 		return false, errLocked
 	}
 	if err != nil {
-		return false, &problem{"A file is missing", "FleshCraft-Files is missing " + f.Path + ". Copy the whole folder again, then try again."}
+		return false, &problem{"A file is missing", f.Path + " is not in this copy of FleshCraft. Download FleshCraft again, then try again."}
 	}
 	defer in.Close()
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
@@ -206,7 +215,7 @@ func copyChecked(files fs.FS, f kitFile, dest string, tick func(int64)) (changed
 	}
 	if !strings.EqualFold(sum.hex(), f.SHA256) {
 		os.Remove(dest + ".new")
-		return false, &problem{"A file is damaged", f.Path + " in FleshCraft-Files is not the original file. Copy the folder again, then try again."}
+		return false, &problem{"A file is damaged", f.Path + " is not the original file. Download FleshCraft again, then try again."}
 	}
 	return true, os.Rename(dest+".new", dest)
 }
@@ -230,7 +239,7 @@ func (l *launcher) install() error {
 			return errLocked
 		}
 		if found == nil {
-			return &problem{"The files are missing", "Put the FleshCraft-Files folder next to this launcher, or choose it, then try again."}
+			return &problem{"The files are missing", "Download FleshCraft again and open it, or choose the file you have, then try again."}
 		}
 		k = found
 	}
@@ -251,16 +260,16 @@ func (l *launcher) install() error {
 	engine, needEngine := l.wantEngine(k)
 	java, needJava := k.Java[javaKey], findJava(lay) == ""
 	if needEngine && byPath[engine.File].Path == "" {
-		return &problem{"Not for this machine", "FleshCraft-Files has no Prism Launcher for this kind of computer (" + platformKey() + ")."}
+		return &problem{"Not for this machine", "This copy of FleshCraft has no Prism Launcher for this kind of computer (" + platformKey() + ")."}
 	}
 	if needJava && byPath[java.File].Path == "" {
-		return &problem{"Not for this machine", "FleshCraft-Files has no Java for this kind of computer (" + javaKey + ")."}
+		return &problem{"Not for this machine", "This copy of FleshCraft has no Java for this kind of computer (" + javaKey + ")."}
 	}
 
 	// the whole job, in bytes, for an honest percentage
 	var total, did int64
 	for _, f := range k.Files {
-		if strings.HasPrefix(f.Path, "pack/") || strings.HasPrefix(f.Path, "minecraft/") || (needEngine && f.Path == engine.File) || (needJava && f.Path == java.File) {
+		if strings.HasPrefix(f.Path, "pack/") || strings.HasPrefix(f.Path, "licenses/") || strings.HasPrefix(f.Path, "minecraft/") || (needEngine && f.Path == engine.File) || (needJava && f.Path == java.File) {
 			total += f.Size
 		}
 	}
@@ -301,6 +310,13 @@ func (l *launcher) install() error {
 			}
 			continue
 		}
+		if strings.HasPrefix(f.Path, "licenses/") {
+			status, detail = "Copying the licenses", path.Base(f.Path)
+			if _, err := copyChecked(files, f, filepath.Join(lay.Root, filepath.FromSlash(f.Path)), tick); err != nil {
+				return err
+			}
+			continue
+		}
 		rest, ok := strings.CutPrefix(f.Path, "pack/")
 		if !ok {
 			continue
@@ -334,7 +350,7 @@ func (l *launcher) install() error {
 	if err := configurePrism(lay); err != nil {
 		return err
 	}
-	b, _ := json.MarshalIndent(installed{k.Version, mine}, "", " ")
+	b, _ := json.MarshalIndent(installed{k.Version, k.id(), mine}, "", " ")
 	os.WriteFile(l.installedFile(), b, 0o644)
 	os.Remove(filepath.Join(lay.MC, "packwiz.json")) // the old updater's notes no longer match; without them it checks everything afresh
 	if err := makeShortcuts(l, lay); err != nil {
@@ -388,6 +404,12 @@ func (l *launcher) tidy(now []string) {
 			continue
 		}
 		os.MkdirAll(filepath.Dir(to), 0o755)
+		if strings.HasPrefix(path.Base(p), "magiclives-") { // FleshCraft's jar is big and comes with every update: only the last one stays aside
+			older, _ := filepath.Glob(filepath.Join(filepath.Dir(to), "magiclives-*.jar"))
+			for _, o := range older {
+				os.Remove(o)
+			}
+		}
 		os.Remove(to)
 		if err := os.Rename(from, to); err == nil {
 			l.say("   moved an older file away: " + p)

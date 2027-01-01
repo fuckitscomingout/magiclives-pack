@@ -9,7 +9,8 @@ import (
 	"strings"
 )
 
-// The offline profile is a second data folder for Prism, <Root>/offline. The game is always started with it.
+// The offline profile is a second data folder for Prism, <Root>/offline. The game is started with it when there is no
+// internet, or Microsoft does not answer. Otherwise it starts with the player's own profile, which can sign in.
 //
 //   - Its network settings point at a dead end. Whatever Prism tries on its own (translations, account refresh, file
 //     lists) stops there and never leaves the computer.
@@ -21,10 +22,8 @@ import (
 
 func offlineDir(lay layout) string  { return filepath.Join(lay.Root, "offline") }
 func offlineInst(lay layout) string { return filepath.Join(offlineDir(lay), "instances", instanceName) }
-func prismLog(lay layout) string {
-	return filepath.Join(offlineDir(lay), "logs", "PrismLauncher-0.log")
-}
-func gameLog(lay layout) string { return filepath.Join(lay.MC, "logs", "latest.log") }
+func prismLog(data string) string   { return filepath.Join(data, "logs", "PrismLauncher-0.log") }
+func gameLog(lay layout) string     { return filepath.Join(lay.MC, "logs", "latest.log") }
 
 func writeOfflineProfile(lay layout, memMB int) error {
 	dir, inst := offlineDir(lay), offlineInst(lay)

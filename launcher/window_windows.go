@@ -321,13 +321,13 @@ func chooseFile() (string, error) {
 	ask := func() {
 		name := make([]uint16, 4096)
 		filter := []uint16{}
-		for _, s := range []string{"FleshCraft files (zip or fleshcraft-files.json)", "*.zip;fleshcraft-files.json"} {
+		for _, s := range []string{"FleshCraft files", "FleshCraft*.exe;*.zip;fleshcraft-files.json"} {
 			u, _ := windows.UTF16FromString(s)
 			filter = append(filter, u...)
 		}
 		filter = append(filter, 0)
 		o := openFileName{Owner: win.hwnd, Filter: uintptr(unsafe.Pointer(&filter[0])), File: uintptr(unsafe.Pointer(&name[0])), MaxFile: uint32(len(name)),
-			Title: text("Choose FleshCraft-Files: the zip, or fleshcraft-files.json in the folder"), Flags: 0x81804 | 0x8} // must exist, no read-only box, keep the current folder
+			Title: text("Choose the FleshCraft file you downloaded"), Flags: 0x81804 | 0x8} // must exist, no read-only box, keep the current folder
 		o.Size = uint32(unsafe.Sizeof(o))
 		if call(comdlg32, "GetOpenFileNameW", uintptr(unsafe.Pointer(&o))) == 0 {
 			name[0] = 0

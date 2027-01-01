@@ -54,6 +54,10 @@ func serveUI(l *launcher) (*ui, error) {
 		return nil, err
 	}
 	ln, err := net.Listen("tcp4", "127.0.0.1:"+env("ML_UI_PORT", "0"))
+	for i := 0; err != nil && l.updated && i < 20; i++ { // the launcher that started this one may still hold the port
+		time.Sleep(250 * time.Millisecond)
+		ln, err = net.Listen("tcp4", "127.0.0.1:"+env("ML_UI_PORT", "0"))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -134,6 +138,10 @@ func (u *ui) do(job, v string) error {
 		l.retry()
 	case "choose":
 		return u.choose()
+	case "later":
+		l.mu.Lock()
+		l.later, l.update = true, false
+		l.mu.Unlock()
 	case "back":
 		l.back()
 	case "check":
@@ -154,6 +162,7 @@ func (u *ui) do(job, v string) error {
 	case "folder":
 		return openFolder(l.lay.MC)
 	case "icon":
+		l.change(func(s *settings) { s.Icon = "" }) // make it anew, whatever is there
 		if err := makeShortcuts(l, l.lay); err != nil {
 			return err
 		}
@@ -211,8 +220,9 @@ func runGUI(l *launcher) {
 		time.Sleep(6 * time.Second) // the page says goodbye by itself after about two seconds; this is for when it cannot
 		u.close()
 	}
+	l.onRestart = u.close
 	l.mu.Lock()
-	rightAway := l.set.RightAway && l.ready && l.needs == ""
+	rightAway := (l.set.RightAway || l.updated) && l.ready && l.needs == "" && !l.update
 	l.mu.Unlock()
 	if rightAway {
 		l.startPlay()

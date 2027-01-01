@@ -20,6 +20,6 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
                 z.writestr(zi, os.readlink(p))
                 continue
             zi.external_attr = (stat.S_IFREG | (os.stat(p).st_mode & 0o777)) << 16
-            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.compress_type = zipfile.ZIP_STORED if f.endswith(('.jar', '.zip', '.gz')) else zipfile.ZIP_DEFLATED
             with open(p, 'rb') as fh:
                 z.writestr(zi, fh.read())

@@ -1,0 +1,73 @@
+WHAT IS IN THIS DOWNLOAD, WHOSE WORK IT IS, AND WHERE ITS SOURCE CODE IS
+
+Every program and mod below is the original file from its makers, unchanged. The full texts of the licenses are in this
+folder. Where a license gives you the right to the source code, the address beside "Source" has exactly the version in
+this download. The same source files are also offered next to the downloads of each release, as FleshCraft-Sources.zip:
+https://github.com/fuckitscomingout/magiclives-pack/releases
+
+FleshCraft is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft. Minecraft
+itself is not in this download. Minecraft Forge is not in it either: both are fetched from their makers on the first start.
+
+
+PROGRAMS
+
+FleshCraft launcher
+  License  its own parts: see Launcher.txt
+  Source   https://github.com/fuckitscomingout/magiclives-pack (folder "launcher")
+
+Prism Launcher 12.0.0
+  License  GPL-3.0 (GPL-3.0.txt). It contains Qt (LGPL-3.0) and other parts, listed in Prism-Launcher.md.
+  Source   https://github.com/PrismLauncher/PrismLauncher/releases/download/12.0.0/PrismLauncher-12.0.0.tar.gz
+           Qt: https://download.qt.io/official_releases/qt/
+
+Java 17.0.21.1+2 (Eclipse Temurin)
+  License  GPL-2.0 with the Classpath Exception. The texts are in Java's own folder "legal".
+  Source   https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk-sources_17.0.21.1_2.tar.gz
+
+
+MODS
+
+FleshCraft
+  License  MIT
+  Sound    occult_hum.ogg is adapted from "Undertone singing.ogg" by Cassa342 (2016), Wikimedia Commons, and keeps its
+           license, CC BY-SA 4.0 (CC-BY-SA-4.0.txt). The mod's file OCCULT-HUM-CREDITS.txt says what was changed.
+           https://commons.wikimedia.org/wiki/File:Undertone_singing.ogg
+
+What is going on (WIGO) 1.0.2 by EyeCrasher
+  License  GPL-3.0 (GPL-3.0.txt)
+  Source   https://github.com/eyecrasher0/what-is-going-on/tree/wigo-1.0.2
+
+Oculus 1.8.0 by Asek3
+  License  LGPL-3.0 (LGPL-3.0.txt, which adds to GPL-3.0.txt)
+  Source   https://github.com/Asek3/Oculus/tree/5751a2f6b8
+  Inside   Iris (LGPL-3.0): https://github.com/IrisShaders/Iris
+           glsl-transformer 2.0.0-pre13 (AGPL-3.0, AGPL-3.0.txt): https://github.com/IrisShaders/glsl-transformer/tree/v2.0.0-pre13
+           ANTLR 4 runtime 4.11.1 (BSD): https://github.com/antlr/antlr4
+           JCPP 1.4.14 and parts of Apache Commons Collections (Apache-2.0.txt): https://github.com/shevek/jcpp
+
+Embeddium 0.3.31 by embeddedt
+  License  LGPL-3.0 (LGPL-3.0.txt)
+  Source   https://github.com/embeddedt/embeddium/tree/87d1a75aec
+  Inside   MixinExtras (MIT), also in WIGO: https://github.com/LlamaLad7/MixinExtras
+
+Curios API 5.14.1 by TheIllusiveC4
+  License  LGPL-3.0 or later (LGPL-3.0.txt)
+  Source   https://github.com/TheIllusiveC4/Curios/tree/a91da6ba23
+
+GeckoLib 4.8.4 by the GeckoLib team
+  License  MIT (Mods-MIT-and-BSD.txt)
+  Source   https://github.com/bernie-g/geckolib
+
+FerriteCore 6.0.1 by malte0811
+  License  MIT (Mods-MIT-and-BSD.txt)
+  Source   https://github.com/malte0811/FerriteCore/tree/build-6.0.1
+
+
+NOT IN THIS DOWNLOAD
+
+Complementary Shaders (Complementary Reimagined) by EminGT
+  FleshCraft turns this shader on, and the launcher fetches the unmodified file from Modrinth, where its author offers it.
+  License  Complementary License Agreement 1.8
+           https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/main/License.txt
+  Website  https://www.complementary.dev/
+  Any shader problem in FleshCraft is FleshCraft's responsibility. Please report it to us, not to EminGT.

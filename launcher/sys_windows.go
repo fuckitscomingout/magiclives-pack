@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -60,7 +61,7 @@ func processes(lay layout) (list []process) {
 		line := commandLine(h)
 		windows.CloseHandle(h)
 		if at := strings.ToLower(windows.UTF16ToString(buf[:n])); e == nil && (strings.HasPrefix(at, folder) || at == java) {
-			p := process{int(pe.ProcessID), name != "prismlauncher.exe", isOurs(lay, line) || line == ""}
+			p := process{pid: int(pe.ProcessID), game: name != "prismlauncher.exe", ours: isOurs(lay, line) || line == ""}
 			list, parents, ours[p.pid] = append(list, p), append(parents, int(pe.ParentProcessID)), p.ours
 		}
 	}
@@ -110,15 +111,29 @@ func startPrism(lay layout, args ...string) error {
 	if err := windows.CreateProcess(exe, line, nil, nil, false, 0, nil, dir, &how, &p); err != nil {
 		return err
 	}
+	if how.Flags == 0 {
+		go raisePrism(lay)
+	}
 	windows.CloseHandle(p.Thread)
 	return windows.CloseHandle(p.Process)
+}
+
+// raisePrism waits for Prism's window. Windows may open it behind ours, when that one belongs to a browser.
+func raisePrism(lay layout) {
+	for i := 0; i < 100; i++ {
+		if len(openWindows(lay, false, "")) > 0 {
+			showPrism(lay)
+			return
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
 }
 
 // openWindows lists what the game, or Prism, has on the screen. An empty kind means every kind of window.
 func openWindows(lay layout, game bool, kind string) (list []uintptr) {
 	ours := map[uint32]bool{}
 	for _, p := range processes(lay) {
-		ours[uint32(p.pid)] = p.ours && p.game == game
+		ours[uint32(p.pid)] = p.game == game && (p.ours || !game) // the player may have opened Prism for the account
 	}
 	var class *uint16
 	if kind != "" {
@@ -147,6 +162,10 @@ func showPrism(lay layout) {
 		if call(user32, "IsIconic", w) != 0 {
 			call(user32, "ShowWindow", w, windows.SW_RESTORE)
 		}
+		// Windows only lets the program in front hand over the keyboard. Being on top for a moment is always allowed
+		const stay = 0x13 // do not move it, change its size or take the keyboard
+		call(user32, "SetWindowPos", w, ^uintptr(0), 0, 0, 0, 0, stay)
+		call(user32, "SetWindowPos", w, ^uintptr(1), 0, 0, 0, 0, stay)
 		call(user32, "SetForegroundWindow", w)
 	}
 }

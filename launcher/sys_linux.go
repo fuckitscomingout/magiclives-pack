@@ -65,15 +65,15 @@ func copyToClipboard(text string) error {
 func openFolder(p string) error { return exec.Command("xdg-open", p).Start() }
 
 func chooseFile() (string, error) {
-	const title = "Choose FleshCraft-Files (the zip, or fleshcraft-files.json in the folder)"
+	const title = "Choose the FleshCraft file you downloaded"
 	for _, tool := range [][]string{
-		{"zenity", "--file-selection", "--title=" + title, "--file-filter=FleshCraft files | *.zip fleshcraft-files.json"},
-		{"kdialog", "--title", title, "--getopenfilename", ".", "FleshCraft files (*.zip fleshcraft-files.json)"},
+		{"zenity", "--file-selection", "--title=" + title, "--file-filter=FleshCraft files | FleshCraft* *.zip fleshcraft-files.json"},
+		{"kdialog", "--title", title, "--getopenfilename", ".", "FleshCraft files (FleshCraft* *.zip fleshcraft-files.json)"},
 	} {
 		if _, err := exec.LookPath(tool[0]); err == nil {
 			out, _ := exec.Command(tool[0], tool[1:]...).Output()
 			return strings.TrimSpace(string(out)), nil
 		}
 	}
-	return "", &problem{"No file window here", "Put the FleshCraft-Files folder next to this launcher; it finds it there by itself."}
+	return "", &problem{"No file window here", "Download FleshCraft again and open the new file. It brings everything along."}
 }
