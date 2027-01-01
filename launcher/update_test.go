@@ -182,7 +182,7 @@ func TestUpdates(t *testing.T) {
 	s = newStandIn(t)
 	s.publish(t, "1.0.3", map[string]string{"pack/mods/magiclives-1.0.3.jar": "flesh 1.0.3", "pack/mods/geckolib.jar": "gecko"}, "the new launcher")
 	started := ""
-	restartInto = func(p string) error { started = p; return nil }
+	restartInto = func(p string, _ bool) error { started = p; return nil }
 	t.Cleanup(func() { restartInto = startLauncher })
 	if err := l.bringUpToDate(true); err != errRestarted || started != l.lay.Starter || readText(l.lay.Starter) != "the new launcher" {
 		t.Errorf("self-update: %v, started %q, %q", err, started, readText(l.lay.Starter))

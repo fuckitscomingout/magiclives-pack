@@ -201,7 +201,12 @@ func makeWindow() uintptr {
 
 func openWindow(u *ui) {
 	os.Remove(u.l.lay.Starter + ".old") // left over from an update of the copy the Desktop icon opens
-	if other := call(user32, "FindWindowW", text(windowClassName), 0); other != 0 {
+	other := call(user32, "FindWindowW", text(windowClassName), 0)
+	for i := 0; u.l.updated && other != 0 && i < 50; i++ { // the window of the launcher that hands over is about to close
+		time.Sleep(100 * time.Millisecond)
+		other = call(user32, "FindWindowW", text(windowClassName), 0)
+	}
+	if other != 0 {
 		call(user32, "ShowWindow", other, 9) // already open: bring that window to the front instead
 		call(user32, "SetForegroundWindow", other)
 		return
@@ -223,8 +228,8 @@ func showWebView(u *ui) bool {
 		return false
 	}
 	view := edge.NewChromium()
-	view.DataPath = filepath.Join(u.l.lay.Root, "window") // not the old launcher's folder: two different settings cannot share one
-	view.AcceleratorKeyCallback = func(key uint) bool {   // F5, Ctrl+P and the like belong to a browser, not to a launcher
+	view.DataPath = windowDir(u.l.lay)
+	view.AcceleratorKeyCallback = func(key uint) bool { // F5, Ctrl+P and the like belong to a browser, not to a launcher
 		const f4 = 0x73
 		ctrl := call(user32, "GetKeyState", 0x11)&0x8000 != 0
 		return key >= 0x70 && key <= 0x7B && key != f4 || ctrl && key != 0x11
@@ -279,7 +284,7 @@ func openInBrowser(u *ui) {
 			continue
 		}
 		cmd := exec.Command(exe, slices.Concat(strings.Fields(place), browserFlags,
-			[]string{"--app=" + u.url, "--user-data-dir=" + filepath.Join(u.l.lay.Root, "window", "edge")})...)
+			[]string{"--app=" + u.url, "--user-data-dir=" + filepath.Join(windowDir(u.l.lay), "edge")})...)
 		if cmd.Start() == nil {
 			playing := u.l.onPlaying
 			u.l.onPlaying = func() { gameToFront(u.l.lay); playing() }

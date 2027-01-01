@@ -234,10 +234,12 @@ func runGUI(l *launcher) {
 	}
 	l.onRestart = u.close
 	l.mu.Lock()
-	rightAway := (l.set.RightAway || l.updated) && l.ready && l.needs == "" && !l.update
+	rightAway := (l.set.RightAway || l.goOn) && l.ready && l.needs == "" && !l.update
 	l.mu.Unlock()
 	if rightAway {
 		l.startPlay()
+	} else {
+		l.checkOnOpen()
 	}
 	openWindow(u) // returns when the window is closed
 	for i := 0; i < 1200 && l.busy(); i++ {

@@ -18,7 +18,10 @@ func copySelf(lay layout) error {
 	if err != nil {
 		return err
 	}
+	// an older download that is opened later reads this, and leaves the copy alone
+	note := func() { os.WriteFile(filepath.Join(lay.Root, launcherSaved), []byte(launcherVersion), 0o644) }
 	if cur, err := os.ReadFile(lay.Starter); err == nil && bytes.Equal(cur, b) {
+		note()
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(lay.Starter), 0o755); err != nil {
@@ -37,6 +40,7 @@ func copySelf(lay layout) error {
 		return err
 	}
 	os.Remove(old)
+	note()
 	return nil
 }
 

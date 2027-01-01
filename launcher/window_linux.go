@@ -4,14 +4,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"syscall"
 )
 
 // openWindow uses a Chrome-family browser as the window, in its own profile, with all of its own networking off.
 func openWindow(u *ui) {
-	dir := filepath.Join(u.l.lay.Root, "window")
+	dir := windowDir(u.l.lay)
 	os.MkdirAll(dir, 0o755)
 	for _, name := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser"} {
 		exe, err := exec.LookPath(name)
