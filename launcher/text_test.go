@@ -130,7 +130,7 @@ func TestLinesThatAreGone(t *testing.T) {
 		}
 	}
 	has(t, source(t)["assets/ui/index.html"], `<p data-px="small" data-ink="dim" id="home-foot">No internet? Single-player still works.</p><p data-px="small" data-ink="dim" class="version"></p>`)
-	has(t, source(t)["assets/ui/app.js"], "set(`Version ${s.version}`)")
+	has(t, source(t)["assets/ui/app.js"], "set(s.game ? `Version ${s.game}` : '')")
 }
 
 // TestLinesStayTrue: PLAY signs the player in now, so nothing may promise that it makes no connections.

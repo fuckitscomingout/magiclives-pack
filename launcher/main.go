@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	launcherVersion = "1.6.0"
+	launcherVersion = "1.6.1"
 	instanceFolder  = "MagicLives" // folder name inside Prism's instances (kept from the first installs)
 	instanceName    = "FleshCraft" // name shown in Prism, and the folder name in the offline profile
 )
@@ -33,6 +33,7 @@ func env(k, def string) string {
 func main() {
 	l := newLauncher()
 	l.updated = slices.Contains(os.Args[1:], "--go")
+	l.goOn = l.updated && slices.Contains(os.Args[1:], "--play")
 	// for scripts and tests: ML_NO_GUI=install or ML_NO_GUI=play does the job without a window
 	if job := os.Getenv("ML_NO_GUI"); job != "" {
 		l.echo = true

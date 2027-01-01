@@ -5,8 +5,8 @@ game gets, and starts the game.
 
 **The launcher itself uses the internet for two things.** While it installs, it downloads the shader, Complementary
 Reimagined, from Modrinth (`shader.go`). Without the internet it installs everything else and the game starts without a
-shader. And before every start, PLAY brings FleshCraft and the launcher up to date from this repository's GitHub releases
-(`update.go`, below). It has no server status and no server address, and it never joins a server by itself.
+shader. And when its window opens, and again before every start, it brings FleshCraft and the launcher up to date from
+this repository's GitHub releases (`update.go`, below). It has no server status and no server address, and it never joins a server by itself.
 
 **PLAY starts the game signed in.** The launcher hands the start to Prism Launcher, which signs the player in with
 Microsoft. So Minecraft's own Multiplayer menu works, like in any other launcher. Without the internet, PLAY starts the
@@ -48,15 +48,20 @@ A launcher without files looks for a `FleshCraft-Files` folder or zip next to it
 
 ## Updates
 
-Before each start PLAY reads `channel.json` from the release `fleshcraft-channel` of this repository. It names the current
-FleshCraft, every file of the pack with its size, SHA-256 and address, and the newest launcher for each system.
+When the window opens, and again before each start, the launcher reads `channel.json` from the release
+`fleshcraft-channel` of this repository. It names the current FleshCraft, every file of the pack with its size, SHA-256
+and address, and the newest launcher for each system. The window does not wait for it.
 
-- A newer launcher is downloaded, checked, put where the Desktop icon finds it, and started. It goes on with PLAY.
+- What is newer than an installed FleshCraft is fetched at once. INSTALL installs the files at hand and goes straight on
+  to the current ones, and an older download does not offer its own files while the channel has newer ones.
+- A newer launcher is downloaded, checked, put where the Desktop icon finds it, and started. When PLAY found it, it goes
+  on with PLAY.
 - The pack follows the channel, also back to an earlier version. Only files that differ are downloaded, into
   `<install folder>/update`. They are installed (`kit.go`) only when all of them have arrived and match. An update
   that was interrupted after that is finished at the next PLAY, without the internet.
-- No internet, or no channel yet: the game starts as it is, after at most 6 seconds. A named update that cannot be had
-  is an error with TRY AGAIN, so the player never plays a version that does not match the server unknowingly.
+- No internet, or no channel yet: the game starts as it is, after at most 6 seconds. A newer FleshCraft that the channel
+  names, or named before, and that cannot be had is an error with TRY AGAIN. Back, then PLAY, starts what is there.
+- The footer shows the FleshCraft version that is installed, or else the one INSTALL brings.
 - Only HTTPS addresses on github.com and GitHub's download hosts are followed.
 
 `tools/make-downloads.py` writes the channel next to the downloads. How to publish it is in `CHANGES_AUTOUPDATE.md` at

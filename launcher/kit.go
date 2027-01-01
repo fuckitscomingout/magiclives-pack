@@ -188,6 +188,22 @@ func (l *launcher) earlierFiles() []string {
 	return out
 }
 
+// lacksMods says whether one of the kit's mods is not in the game folder. The big ones are only measured: reading them
+// through would hold up the window.
+func (l *launcher) lacksMods(k *kit) bool {
+	for _, f := range k.Files {
+		rest, ok := strings.CutPrefix(f.Path, "pack/mods/")
+		if !ok {
+			continue
+		}
+		p := filepath.Join(l.lay.MC, "mods", filepath.FromSlash(rest))
+		if f.Size > 16<<20 && fileSize(p) != f.Size || f.Size <= 16<<20 && !matches(p, f) {
+			return true
+		}
+	}
+	return false
+}
+
 // copyChecked copies one file of the kit and fails when its content is not what the list promises.
 // A file that is already there with the right content is left alone.
 func copyChecked(files fs.FS, f kitFile, dest string, tick func(int64)) (changed bool, err error) {

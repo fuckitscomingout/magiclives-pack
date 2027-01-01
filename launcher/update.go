@@ -16,16 +16,19 @@ import (
 	"time"
 )
 
-// Updates. Before every start, PLAY asks the update channel which FleshCraft is current: one small file,
-// channel.json, in the GitHub release "fleshcraft-channel" of the pack's repository. It lists every file of the pack with
-// its size, SHA-256 and address, and the newest launcher for each system. tools/make-downloads.py writes it.
+// Updates. When the window opens, and again before every start, the launcher asks the update channel which FleshCraft
+// is current: one small file, channel.json, in the GitHub release "fleshcraft-channel" of the pack's repository. It
+// lists every file of the pack with its size, SHA-256 and address, and the newest launcher for each system.
+// tools/make-downloads.py writes it.
 //
 //   - A newer launcher replaces the installed copy that the Desktop icon opens, which then starts and goes on with PLAY.
 //   - The pack follows the channel, also back to an earlier version: that is how a bad update is rolled back. Only files
 //     that differ from what is on this computer are downloaded. They wait in <Root>/update until all of them have
 //     arrived and match their checksums. Only then are they installed, the same way as from a download (kit.go).
-//   - Without the internet, or before there is a channel, the game starts as it is. When the channel names an update
-//     that cannot be had, the player is told so and can try again.
+//   - What the opened window finds is fetched at once, without a press on PLAY. An older download never installs or
+//     offers its own files while the channel has newer ones.
+//   - Without the internet, or before there is a channel, the game starts as it is. When a newer FleshCraft is known
+//     and cannot be had, the player is told so, can try again, or can go back and play what is there.
 //
 // Besides shader.go, this is the only file of the launcher that may use the internet (TestNoNetworkCode).
 
@@ -38,7 +41,8 @@ var (
 	restartInto   = startLauncher
 	errRestarted  = fmt.Errorf("the new launcher goes on: %w", errStopped)
 	errNoChannel  = errors.New("no update channel")
-	launcherSaved = "launcher-version.txt" // in Root: the version of the copy the Desktop icon opens, when an update put it there
+	launcherSaved = "launcher-version.txt" // in Root: the version of the copy the Desktop icon opens
+	latestSaved   = "latest-version.txt"   // in Root: the FleshCraft that the channel named last
 )
 
 const updateMost = 1 << 30
@@ -124,6 +128,88 @@ func readChannel() (*channel, error) {
 	return &ch, nil
 }
 
+// askChannel reads the channel and remembers what it said, for the page and for a later time without the internet.
+func (l *launcher) askChannel() (*channel, error) {
+	ch, err := readChannel()
+	if err == nil {
+		l.mu.Lock()
+		l.live = ch
+		l.mu.Unlock()
+		os.MkdirAll(l.lay.Root, 0o755)
+		os.WriteFile(filepath.Join(l.lay.Root, latestSaved), []byte(ch.Version), 0o644)
+	}
+	return ch, err
+}
+
+// checkOnOpen asks the channel while the window opens, and fetches what is newer than an installed FleshCraft.
+func (l *launcher) checkOnOpen() {
+	l.mu.Lock()
+	l.checking = true
+	l.mu.Unlock()
+	go func() {
+		l.mu.Lock()
+		ready := l.ready
+		l.mu.Unlock()
+		// the Desktop icon gets this launcher, so that the one that asks on opening is what opens next time
+		if ready && fileExists(l.lay.Starter) {
+			if err := copySelf(l.lay); err != nil {
+				l.say("The copy for the Desktop icon stays as it was: " + err.Error())
+			}
+		}
+		ch, err := l.askChannel()
+		l.mu.Lock()
+		l.checking = false
+		l.mu.Unlock()
+		l.look()
+		if err != nil {
+			l.say("No update: " + err.Error())
+			return
+		}
+		var in installed
+		json.Unmarshal([]byte(readText(l.installedFile())), &in)
+		l.mu.Lock()
+		due := l.ready && l.phase == "idle" && (in.Version != ch.Version || l.launcherDue(ch))
+		l.mu.Unlock()
+		if due {
+			unlock, free := lockFile(l.updateLock(), false)
+			unlock()
+			if free { // otherwise another launcher is at it already
+				l.startUpdate()
+			}
+		}
+	}()
+}
+
+func (l *launcher) updateLock() string {
+	os.MkdirAll(l.lay.Root, 0o755)
+	return filepath.Join(l.lay.Root, "update.lock")
+}
+
+// launcherDue says whether the channel has a newer launcher for the copy that the Desktop icon opens.
+func (l *launcher) launcherDue(ch *channel) bool {
+	_, ok := ch.Launcher.Programs[platformKey()]
+	return ok && !l.updated && newer(ch.Launcher.Version, launcherVersion) && fileExists(l.lay.Starter)
+}
+
+// missed is for a time without an answer from the channel: a newer FleshCraft that it named before is not passed over
+// without a word. Who has heard it may go on.
+func (l *launcher) missed() error {
+	l.mu.Lock()
+	told := l.told
+	l.mu.Unlock()
+	latest := strings.TrimSpace(readText(filepath.Join(l.lay.Root, latestSaved)))
+	var in installed
+	json.Unmarshal([]byte(readText(l.installedFile())), &in)
+	if told || !newer(latest, in.Version) {
+		return nil
+	}
+	return notFetched(latest)
+}
+
+func notFetched(version string) error {
+	return skippable{&problem{"Update failed", fmt.Sprintf("FleshCraft %s is out, but it did not download. Check your internet, then try again. To play what you have, press Back, then PLAY.", version)}}
+}
+
 // bringUpToDate brings FleshCraft and the launcher up to date before a start. nil means: start the game now.
 func (l *launcher) bringUpToDate(self bool) error {
 	lay := l.lay
@@ -131,17 +217,31 @@ func (l *launcher) bringUpToDate(self bool) error {
 		return nil // play says so
 	}
 	l.progress(2, "Looking for updates", "")
-	ch, err := readChannel()
+	unlock, _ := lockFile(l.updateLock(), true) // two launchers opened at once take turns
+	defer unlock()
+	ch, err := l.askChannel()
 	if err != nil {
 		l.say("No update: " + err.Error())
-		return l.finishStaged()
+		none := errors.Is(err, errNoChannel)
+		if err := l.finishStaged(); err != nil {
+			return err
+		}
+		if none {
+			return nil
+		}
+		return l.missed()
 	}
 	var in installed
 	json.Unmarshal([]byte(readText(l.installedFile())), &in)
-	if self && newer(ch.Launcher.Version, launcherVersion) && fileExists(lay.Starter) {
-		if prog, ok := ch.Launcher.Programs[platformKey()]; ok {
-			l.setPhase("working")
-			return l.updateLauncher(ch.Launcher.Version, prog)
+	l.mu.Lock()
+	told, before := l.told, l.phase
+	self = self && !told && l.launcherDue(ch)
+	l.mu.Unlock()
+	if self {
+		l.setPhase("working")
+		// without a press on PLAY, a launcher that does not arrive holds nothing up: FleshCraft is updated without it
+		if err := l.updateLauncher(ch, !l.lastJobWas("update")); err == nil || errors.Is(err, errRestarted) || !l.lastJobWas("update") {
+			return err
 		}
 	}
 	stage := filepath.Join(lay.Root, "update", ch.Version)
@@ -157,12 +257,15 @@ func (l *launcher) bringUpToDate(self bool) error {
 		return nil
 	}
 	l.setPhase("working")
-	defer l.setPhase("launching")
+	defer l.setPhase(before)
 	l.openLog("setup-log.txt")
 	l.say(fmt.Sprintf("Updating FleshCraft %s to %s: %d files, %.0f MB", in.Version, ch.Version, len(need), float64(total)/1e6))
 	failed := func(err error) error {
 		l.say("The update did not arrive: " + err.Error())
-		return &problem{"Update failed", fmt.Sprintf("FleshCraft %s is out, but it did not download. Check your internet, then try again. Nothing was changed.", ch.Version)}
+		if told {
+			return nil
+		}
+		return notFetched(ch.Version)
 	}
 	var did int64
 	for _, f := range need {
@@ -263,14 +366,14 @@ func fetchFile(address string, f kitFile, dest string, tick func(int64)) error {
 	return os.Rename(part, dest)
 }
 
-// updateLauncher puts the newer launcher where the Desktop icon finds it, and starts it. It goes on with PLAY.
-func (l *launcher) updateLauncher(version string, prog remoteFile) error {
-	lay := l.lay
+// updateLauncher puts the newer launcher where the Desktop icon finds it, and starts it. With play it goes on with PLAY.
+func (l *launcher) updateLauncher(ch *channel, play bool) error {
+	lay, version, prog := l.lay, ch.Launcher.Version, ch.Launcher.Programs[platformKey()]
 	l.openLog("setup-log.txt")
 	l.say("Updating the launcher to " + version)
 	fresh := lay.Starter + ".new"
 	err := fetchFile(prog.URL, kitFile{"launcher", prog.Size, prog.SHA256}, fresh, func(n int64) {
-		l.progress(2+90*float64(fileSize(fresh+".part"))/float64(max(prog.Size, 1)), "New launcher", "Version "+version)
+		l.progress(2+90*float64(fileSize(fresh+".part"))/float64(max(prog.Size, 1)), "New launcher", "For FleshCraft "+ch.Version)
 	})
 	if err == nil {
 		err = os.Chmod(fresh, 0o755)
@@ -287,19 +390,23 @@ func (l *launcher) updateLauncher(version string, prog remoteFile) error {
 	os.Remove(fresh)
 	if err != nil {
 		l.say("The new launcher did not arrive: " + err.Error())
-		return &problem{"Update failed", fmt.Sprintf("Launcher %s is out, but it did not download. Check your internet, then try again. Nothing was changed.", version)}
+		return skippable{&problem{"Update failed", "The new launcher did not download. Check your internet, then try again. To go on without it, press Back, then PLAY."}}
 	}
 	os.WriteFile(filepath.Join(lay.Root, launcherSaved), []byte(version), 0o644)
-	l.progress(100, "New launcher", "Version "+version)
-	if err := restartInto(lay.Starter); err != nil {
+	l.progress(100, "New launcher", "For FleshCraft "+ch.Version)
+	if err := restartInto(lay.Starter, play); err != nil {
 		return err
 	}
 	l.say("The launcher " + version + " goes on")
 	return errRestarted
 }
 
-func startLauncher(p string) error {
-	cmd := exec.Command(p, "--play", "--go")
+func startLauncher(p string, play bool) error {
+	args := []string{"--go"}
+	if play {
+		args = []string{"--play", "--go"}
+	}
+	cmd := exec.Command(p, args...)
 	cmd.Dir = filepath.Dir(p)
 	return cmd.Start()
 }

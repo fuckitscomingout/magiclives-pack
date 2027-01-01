@@ -75,7 +75,8 @@ function look() {
 const GB = (mb) => Math.round(mb / 1024);
 function take(s) {
   const first = !state; state = s;
-  if (first) { chips(); $$('.version').forEach((v) => part(v).set(`Version ${s.version}`)); }
+  if (first) chips();
+  $$('.version').forEach((v) => part(v).set(s.game ? `Version ${s.game}` : ''));
   const ram = s.ram.chosen || s.ram.auto, auto = !s.ram.chosen;
   part('#home-memory').set(`Memory ${GB(ram)} GB`); part('#setup-memory').set(`Memory ${GB(ram)} GB`);
   text('#memory-big', `${GB(ram)} GB`);
@@ -86,7 +87,7 @@ function take(s) {
   row('signin', s.account || 'Sign in', !s.installed); row('copy', copied > performance.now() ? 'Copied' : 'Copy');
   const kit = s.kit;
   text('#setup-lead', s.update ? `FleshCraft ${kit.version} is new.` : kit ? 'Ready to install.' : s.locked ? 'The game files are locked.' : 'The game files are missing.');
-  text('#setup-text', s.update ? 'Your worlds and settings stay.' : kit ? (kit.own ? `FleshCraft ${kit.version}, Minecraft ${kit.minecraft}.` : `FleshCraft ${kit.version}, from ${kit.name}.`)
+  text('#setup-text', s.update ? 'Your worlds and settings stay.' : s.checking ? 'Looking for the newest version.' : kit ? (kit.own ? `FleshCraft ${kit.version}, Minecraft ${kit.minecraft}.` : `FleshCraft ${kit.version}, from ${kit.name}.`)
     : s.locked ? 'Move FleshCraft into a new folder in your home folder.'
     : 'Download FleshCraft again, or choose the file you have here.');
   part('#setup-go').set(s.update ? 'UPDATE' : kit ? 'INSTALL' : 'CHOOSE'); $('#setup-choose').hidden = !kit || kit.own && !s.update; part('#setup-choose').set(s.update ? 'Later' : 'Browse');

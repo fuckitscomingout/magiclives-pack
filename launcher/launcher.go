@@ -36,6 +36,12 @@ type problem struct{ title, text string }
 
 func (p *problem) Error() string { return p.text }
 
+// skippable is a problem with something that did not arrive: after Back, PLAY goes on without it.
+type skippable struct{ p *problem }
+
+func (s skippable) Error() string { return s.p.text }
+func (s skippable) Unwrap() error { return s.p }
+
 var errStopped = errors.New("stopped")
 
 type launcher struct {
@@ -54,10 +60,15 @@ type launcher struct {
 	first    bool   // the next start fetches Minecraft's own files
 	signing  bool   // this launcher opened Prism for the sign-in, and closes it when that is done
 	account  string
-	ready    bool // FleshCraft is installed
-	update   bool // and this download has a newer one
-	later    bool // which the player does not want now
-	icon     bool // the Desktop icon exists and opens this version
+	ready    bool     // FleshCraft is installed
+	update   bool     // and this download has a newer one
+	have     string   // the FleshCraft version that is installed
+	live     *channel // what the channel said last, in this run
+	checking bool     // the channel is being asked since the window opened
+	told     bool     // the player has heard that an update did not arrive, and went back
+	canSkip  bool     // the problem on the screen is one the player may go past
+	later    bool     // which the player does not want now
+	icon     bool     // the Desktop icon exists and opens this version
 	note     string
 	looked   time.Time
 	stop     chan struct{}
@@ -72,6 +83,7 @@ type launcher struct {
 	onPlaying func() // called when the game's window is up
 	onRestart func() // called when a newer launcher has taken over
 	updated   bool   // this launcher was started by an older one that updated it
+	goOn      bool   // and that one was asked to play
 }
 
 func newLauncher() *launcher {
@@ -133,7 +145,11 @@ func (l *launcher) look() {
 	}
 	l.mu.Lock()
 	l.ready, l.needs, l.first, l.account, l.icon, l.kit, l.locked, l.looked = ready, needs, first, account, icon, have, locked, time.Now()
-	l.update = ready && !l.later && ownKit().brings(in)
+	// an older download offers nothing while the channel has newer files, and a repeat of what is installed is no news
+	own := ownKit()
+	l.have = in.Version
+	l.update = ready && !l.later && !l.checking && own.brings(in) && (l.live == nil || newer(own.Version, l.live.Version)) &&
+		(newer(own.Version, in.Version) || l.lacksMods(own))
 	done := l.signing && needs == ""
 	if l.phase == "signin" && needs == "" {
 		l.phase = "idle" // the sign-in is done
@@ -159,11 +175,22 @@ func (l *launcher) json() []byte {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	var k any
+	game := "" // the FleshCraft version that is here, or else the one INSTALL brings
 	if l.kit != nil {
-		k = map[string]any{"name": l.kit.Name, "version": l.kit.Version, "minecraft": l.kit.Minecraft, "own": l.kit == ownKit()}
+		version, minecraft := l.kit.Version, l.kit.Minecraft
+		if l.live != nil && newer(l.live.Version, version) {
+			version, minecraft = l.live.Version, l.live.Minecraft
+		}
+		k = map[string]any{"name": l.kit.Name, "version": version, "minecraft": minecraft, "own": l.kit == ownKit()}
+		if !l.checking {
+			game = version
+		}
+	}
+	if l.ready {
+		game = l.have
 	}
 	b, _ := json.Marshal(map[string]any{
-		"version": launcherVersion, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
+		"game": game, "checking": l.checking, "phase": l.phase, "job": l.job, "errorTitle": l.trouble.title, "error": l.trouble.text,
 		"installed": l.ready, "update": l.update, "needs": l.needs, "first": l.first, "account": l.account, "icon": l.icon, "kit": k, "locked": l.locked, "auto": l.set.RightAway, "motion": l.set.Motion, "sound": !l.set.SoundOff,
 		"canStop": l.stop != nil, "note": l.note, "goesOn": l.goesOn, "alone": l.goesOn && l.alone, "share": l.share,
 		"ram": map[string]int{"total": l.totalRAM, "auto": autoRAM(l.totalRAM), "chosen": l.set.MemoryMB},
@@ -226,7 +253,7 @@ func (l *launcher) fail(name string, err error) {
 	}
 	l.say("Stopped: " + err.Error())
 	l.mu.Lock()
-	l.phase, l.trouble, l.lastJob = "error", *p, name
+	l.phase, l.trouble, l.lastJob, l.canSkip = "error", *p, name, errors.As(err, new(skippable))
 	l.mu.Unlock()
 }
 
@@ -266,16 +293,30 @@ func (l *launcher) updateThenPlay() error {
 	}
 	return l.play()
 }
-func (l *launcher) startInstall() { l.start("install", "working", l.install) }
+func (l *launcher) startInstall() { l.start("install", "working", l.installCurrent) }
+func (l *launcher) startUpdate() {
+	l.start("update", "working", func() error { return l.bringUpToDate(!l.updated) })
+}
+
+// installCurrent installs the files at hand, and goes straight on to the current FleshCraft when the channel has another.
+func (l *launcher) installCurrent() error {
+	if err := l.install(); err != nil {
+		return err
+	}
+	return l.bringUpToDate(false)
+}
 
 // retry repeats the job that failed.
 func (l *launcher) retry() {
 	l.mu.Lock()
 	last := l.lastJob
 	l.mu.Unlock()
-	if last == "install" {
+	switch last {
+	case "install":
 		l.startInstall()
-	} else {
+	case "update":
+		l.startUpdate()
+	default:
 		l.startPlay()
 	}
 }
@@ -315,6 +356,9 @@ func (l *launcher) checkSignIn() {
 
 func (l *launcher) back() {
 	l.mu.Lock()
+	if l.phase == "error" && l.canSkip {
+		l.told = true
+	}
 	if l.phase == "error" || l.phase == "signin" {
 		l.phase = "idle"
 	}
